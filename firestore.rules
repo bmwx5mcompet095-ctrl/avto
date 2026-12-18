@@ -1,0 +1,127 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Verified owner email from runtime or explicit admin allowlist document
+    function isAdmin() {
+      return isSignedIn() && (
+        (
+          request.auth.token.email == 'roziev052@gmail.com' &&
+          request.auth.token.email_verified == true
+        ) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidVehicle(data) {
+      return data.keys().hasAll([
+        'id', 'brand', 'model', 'title', 'year', 'price', 'mileage',
+        'status', 'bodyType', 'transmission', 'drive', 'fuel', 'powerHp',
+        'color', 'vinMasked', 'photos'
+      ])
+      && data.id is string && data.id.size() >= 2 && data.id.size() <= 128
+      && data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 64
+      && data.model is string && data.model.size() >= 1 && data.model.size() <= 80
+      && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+      && data.year is number && data.year >= 1990 && data.year <= 2030
+      && data.price is number && data.price >= 0
+      && data.mileage is number && data.mileage >= 0
+      && data.status in ['В наличии', 'Под заказ', 'Продан', 'Скрыт']
+      && data.bodyType is string && data.bodyType.size() <= 40
+      && data.transmission is string && data.transmission.size() <= 40
+      && data.drive is string && data.drive.size() <= 40
+      && data.fuel is string && data.fuel.size() <= 40
+      && data.powerHp is number && data.powerHp >= 0
+      && data.color is string && data.color.size() <= 80
+      && data.vinMasked is string && data.vinMasked.size() <= 32
+      && data.photos is list && data.photos.size() <= 12;
+    }
+
+    function isValidLead(data) {
+      return data.keys().hasAll(['name', 'phone', 'interest', 'source', 'status', 'createdAt'])
+      && data.keys().hasOnly(['name', 'phone', 'interest', 'carName', 'source', 'status', 'createdAt', 'createdAtLabel'])
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+      && data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 32
+      && data.interest is string && data.interest.size() >= 1 && data.interest.size() <= 300
+      && (!('carName' in data) || (data.carName is string && data.carName.size() <= 160))
+      && (!('createdAtLabel' in data) || (data.createdAtLabel is string && data.createdAtLabel.size() <= 40))
+      && data.source is string && data.source.size() >= 1 && data.source.size() <= 80
+      && data.status in ['Новая', 'В работе', 'Закрыта'];
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll(['phoneDisplay', 'address', 'hours', 'telegramUsername', 'heroTitle', 'heroSubtitle'])
+      && data.phoneDisplay is string && data.phoneDisplay.size() <= 40
+      && data.address is string && data.address.size() <= 160
+      && data.hours is string && data.hours.size() <= 100
+      && data.telegramUsername is string && data.telegramUsername.size() <= 64
+      && data.heroTitle is string && data.heroTitle.size() <= 160
+      && data.heroSubtitle is string && data.heroSubtitle.size() <= 120;
+    }
+
+    // Connection check document
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Admin UID directory (read-only from client; managed in console)
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && request.auth.uid == adminUid;
+      allow list, write: if false;
+    }
+
+    // Vehicles catalog
+    match /vehicles/{vehicleId} {
+      allow get: if isValidId(vehicleId) && (isAdmin() || existing().status != 'Скрыт');
+      allow list: if isAdmin() || existing().status in ['В наличии', 'Под заказ', 'Продан'];
+      allow create: if isAdmin() && isValidId(vehicleId) && isValidVehicle(incoming());
+      allow update: if isAdmin() && isValidId(vehicleId) && isValidVehicle(incoming());
+      allow delete: if isAdmin() && isValidId(vehicleId);
+    }
+
+    // Customer leads (PII strictly locked to admin reads)
+    match /leads/{leadId} {
+      allow create: if isValidId(leadId)
+        && isValidLead(incoming())
+        && incoming().status == 'Новая'
+        && incoming().createdAt == request.time;
+      allow get: if isAdmin() && isValidId(leadId);
+      allow list: if isAdmin();
+      allow update: if isAdmin()
+        && isValidId(leadId)
+        && isValidLead(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(leadId);
+    }
+
+    // Dealership public site settings
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'site';
+      allow list, delete: if false;
+      allow create, update: if isAdmin() && isValidId(settingId) && settingId == 'site' && isValidSettings(incoming());
+    }
+  }
+}

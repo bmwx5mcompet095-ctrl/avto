@@ -1,0 +1,148 @@
+@import "tailwindcss";
+
+:root {
+  --white: #FFFFFF;
+  --haze: #E7E6E3;
+  --ink: #111317;
+  --black: #0A0A0B;
+  --gray: #5A5F66;
+  --gray-l: #9AA0A6;
+  --line: #E3E5E8;
+  --car-tint: #5A626D;
+
+  --font-display: "Montserrat", system-ui, sans-serif;
+  --font-body: "Manrope", system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-body);
+    font-weight: 400;
+    background-color: var(--white);
+    color: var(--ink);
+    overflow-x: clip;
+  }
+
+  body {
+    font-family: var(--font-body);
+    font-weight: 400;
+    background-color: var(--white);
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1.5;
+    overflow-x: clip;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background-color: var(--ink);
+    color: var(--white);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+}
+
+.scrollbar-hide {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* Dotted leader rule for price composition & spec tables */
+.pm-leader-dots {
+  flex: 1 1 auto;
+  min-width: 16px;
+  height: 1px;
+  margin: 0 8px 4px;
+  background-image: radial-gradient(circle, currentColor 1px, transparent 1.2px);
+  background-size: 6px 1px;
+  background-repeat: repeat-x;
+  opacity: 0.35;
+}
+
+/* Hero slow zoom motion (12s, 1.00 -> 1.04) */
+@keyframes pmHeroZoom {
+  0% {
+    transform: scale(1);
+  }
+  100% {
+    transform: scale(1.04);
+  }
+}
+
+.pm-hero-zoom {
+  animation: pmHeroZoom 12s linear forwards;
+  will-change: transform;
+}
+
+/* Single-value slider (credit calculator & custom order estimate) */
+.pm-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.pm-range::-webkit-slider-runnable-track {
+  width: 100%;
+  height: 1px;
+  background: var(--line);
+  border: 0;
+}
+
+.pm-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  background: var(--ink);
+  border: 2px solid var(--white);
+  border-radius: 9999px;
+  cursor: pointer;
+}
+
+.pm-range::-moz-range-track {
+  width: 100%;
+  height: 1px;
+  background: var(--line);
+  border: 0;
+}
+
+.pm-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  background: var(--ink);
+  border: 2px solid var(--white);
+  border-radius: 9999px;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+  .pm-hero-zoom {
+    animation: none !important;
+    transform: none !important;
+  }
+}

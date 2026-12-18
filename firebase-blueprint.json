@@ -1,0 +1,113 @@
+{
+  "entities": {
+    "Vehicle": {
+      "title": "Vehicle",
+      "description": "Automobile inventory item displayed in the catalog and managed in the admin panel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "model": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "generation": { "type": "string", "maxLength": 64 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "trim": { "type": "string", "maxLength": 120 },
+        "year": { "type": "number" },
+        "price": { "type": "number" },
+        "mileage": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["В наличии", "Под заказ", "Продан", "Скрыт"]
+        },
+        "bodyType": { "type": "string", "maxLength": 40 },
+        "transmission": { "type": "string", "maxLength": 40 },
+        "drive": { "type": "string", "maxLength": 40 },
+        "fuel": { "type": "string", "maxLength": 40 },
+        "displacementL": { "type": "string", "maxLength": 20 },
+        "engineShort": { "type": "string", "maxLength": 80 },
+        "powerHp": { "type": "number" },
+        "color": { "type": "string", "maxLength": 80 },
+        "vinMasked": { "type": "string", "maxLength": 32 },
+        "photos": { "type": "array" },
+        "featuredOnHome": { "type": "boolean" }
+      },
+      "required": [
+        "id",
+        "brand",
+        "model",
+        "title",
+        "year",
+        "price",
+        "mileage",
+        "status",
+        "bodyType",
+        "transmission",
+        "drive",
+        "fuel",
+        "powerHp",
+        "color",
+        "vinMasked",
+        "photos"
+      ]
+    },
+    "Lead": {
+      "title": "Lead",
+      "description": "Customer inquiry submitted through the website forms (strictly isolated PII).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "phone": { "type": "string", "minLength": 6, "maxLength": 32 },
+        "interest": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "carName": { "type": "string", "maxLength": 160 },
+        "source": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["Новая", "В работе", "Закрыта"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "phone", "interest", "source", "status", "createdAt"]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Editable dealership contact info, hero copy, and homepage key figures.",
+      "type": "object",
+      "properties": {
+        "phoneDisplay": { "type": "string", "maxLength": 40 },
+        "phoneHref": { "type": "string", "maxLength": 40 },
+        "whatsappNumber": { "type": "string", "maxLength": 32 },
+        "telegramUsername": { "type": "string", "maxLength": 64 },
+        "address": { "type": "string", "maxLength": 160 },
+        "hours": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 100 },
+        "heroTitle": { "type": "string", "maxLength": 160 },
+        "heroSubtitle": { "type": "string", "maxLength": 120 },
+        "heroPhoto": { "type": "string", "maxLength": 500 },
+        "statShowroomValue": { "type": "string", "maxLength": 40 },
+        "statShowroomLabel": { "type": "string", "maxLength": 60 },
+        "statDealsValue": { "type": "string", "maxLength": 40 },
+        "statDealsLabel": { "type": "string", "maxLength": 60 },
+        "statYearsValue": { "type": "string", "maxLength": 40 },
+        "statYearsLabel": { "type": "string", "maxLength": 60 }
+      },
+      "required": [
+        "phoneDisplay",
+        "address",
+        "hours",
+        "telegramUsername",
+        "heroTitle",
+        "heroSubtitle"
+      ]
+    }
+  },
+  "firestore": {
+    "/vehicles/{vehicleId}": {
+      "schema": { "$ref": "#/entities/Vehicle" },
+      "description": "Publicly browsable inventory (excluding hidden cars); writable only by owner admin."
+    },
+    "/leads/{leadId}": {
+      "schema": { "$ref": "#/entities/Lead" },
+      "description": "Customer leads. Public create only; readable and updatable strictly by owner admin."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Dealership configuration document (site). Public get; writable only by owner admin."
+    }
+  }
+}
