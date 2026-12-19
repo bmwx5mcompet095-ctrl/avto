@@ -51,16 +51,30 @@ export function getCarUrl(car: Pick<Car, 'id'>): string {
   return `/car/${encodeURIComponent(car.id)}`;
 }
 
-export function hasRealCarPhotos(car: Pick<Car, 'photos'>): boolean {
-  return (
-    Array.isArray(car.photos) &&
-    car.photos.some((p) => typeof p?.src === 'string' && p.src.trim().length > 0 && !p.isPlaceholder)
+export function getRealCarPhotos(car: Pick<Car, 'photos'>): Car['photos'] {
+  if (!Array.isArray(car.photos)) return [];
+  return car.photos.filter(
+    (p) => typeof p?.src === 'string' && p.src.trim().length > 0 && !p.isPlaceholder
   );
 }
 
+export function hasRealCarPhotos(car: Pick<Car, 'photos'>): boolean {
+  return getRealCarPhotos(car).length > 0;
+}
+
+export function hasMinCarPhotos(car: Pick<Car, 'photos'>, minCount = 3): boolean {
+  return getRealCarPhotos(car).length >= minCount;
+}
+
 export function getFirstCarPhoto(car: Pick<Car, 'photos'>): string | null {
-  const found = car.photos?.find((p) => p?.src && p.src.trim().length > 0 && !p.isPlaceholder);
-  return found ? found.src : null;
+  const real = getRealCarPhotos(car);
+  return real.length > 0 ? real[0].src : null;
+}
+
+export function buildCarShareUrl(car: Pick<Car, 'id'>): string {
+  const path = getCarUrl(car);
+  if (typeof window === 'undefined') return path;
+  return `${window.location.origin}${path}`;
 }
 
 export function getStatusLabel(status: Car['status']): string {
@@ -116,17 +130,26 @@ export function isPhoneValid(phone: string): boolean {
 }
 
 export function buildCarMessageText(params: {
-  car?: Pick<Car, 'title' | 'price'>;
-  mode?: 'testdrive' | 'view';
+  car?: Pick<Car, 'id' | 'title' | 'price'>;
+  mode?: 'testdrive' | 'view' | 'inquiry';
   dateLabel?: string;
   timeRange?: string;
+  includeUrl?: boolean;
+  salonName?: string;
 }): string {
+  const name = params.salonName || SALON_NAME;
   if (!params.car) {
-    return `Здравствуйте. Хочу уточнить наличие автомобилей в ${SALON_NAME}.`;
+    return `Здравствуйте. Хочу уточнить наличие автомобилей в ${name}.`;
   }
-  const action = params.mode === 'view' ? 'посмотреть' : 'записаться на тест-драйв';
+  const action =
+    params.mode === 'inquiry'
+      ? 'уточнить детали по автомобилю'
+      : params.mode === 'view'
+        ? 'посмотреть'
+        : 'записаться на тест-драйв';
   const when = params.dateLabel && params.timeRange ? ` (${params.dateLabel}, ${params.timeRange})` : '';
-  return `Здравствуйте. Хочу ${action}: ${params.car.title}, ${formatPrice(params.car.price)}${when}.`;
+  const urlLine = params.includeUrl ? `\n${buildCarShareUrl(params.car)}` : '';
+  return `Здравствуйте. Хочу ${action}: ${params.car.title}, ${formatPrice(params.car.price)}${when}.${urlLine}`;
 }
 
 export function buildWhatsAppUrl(whatsappNumber: string, text: string): string {
@@ -173,6 +196,7 @@ export function downloadBookingIcs(params: {
     d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
 
   const label = params.mode === 'view' ? 'Просмотр' : 'Тест-драйв';
+  const salonSlug = slugifyPart(SALON_NAME) || 'salon';
   const summary = params.carTitle
     ? `${label}: ${params.carTitle} — ${SALON_NAME}`
     : `${label} — ${SALON_NAME}`;
@@ -181,9 +205,9 @@ export function downloadBookingIcs(params: {
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Prestige Motors//Booking//RU',
+    `PRODID:-//${SALON_NAME}//Booking//RU`,
     'BEGIN:VEVENT',
-    `UID:pm-${Date.now()}@prestigemotors.ru`,
+    `UID:${salonSlug}-${Date.now()}@booking.local`,
     `DTSTAMP:${fmtUtc(new Date())}`,
     `DTSTART:${fmtUtc(startUtc)}`,
     `DTEND:${fmtUtc(endUtc)}`,
@@ -198,7 +222,7 @@ export function downloadBookingIcs(params: {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'prestige-motors-visit.ics';
+  a.download = `${salonSlug}-visit.ics`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

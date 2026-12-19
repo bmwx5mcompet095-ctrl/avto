@@ -171,6 +171,20 @@ export interface SiteSettings {
   metrikaId: string;
 }
 
+export type SubscriptionStatus = 'Активна' | 'Обработана';
+export type SubscriptionChannel = 'phone' | 'telegram';
+
+export interface SubscriptionRecord {
+  id: string;
+  contact: string;
+  channel: SubscriptionChannel;
+  filters: Record<string, string>;
+  filterSummary: string;
+  status: SubscriptionStatus;
+  createdAt: string;
+  createdAtLabel?: string;
+}
+
 export interface ViewingBookingPayload {
   mode?: 'testdrive' | 'view';
   car?: Car;

@@ -16,7 +16,7 @@ export const CookieNotice: React.FC = () => {
   useEffect(() => {
     if (accepted) return;
     const onScroll = () => {
-      const threshold = Math.max(window.innerHeight * 0.85, 480);
+      const threshold = Math.max(window.innerHeight * 0.9, 520);
       if (window.scrollY > threshold) {
         setScrolledPastHero(true);
       }
@@ -41,19 +41,20 @@ export const CookieNotice: React.FC = () => {
     <div
       role="region"
       aria-label="Уведомление о cookie"
-      className="fixed bottom-0 inset-x-0 z-30 bg-[#0B0B0C] text-[#F4F2EE] h-[40px] border-t border-[rgba(244,242,238,0.16)]"
+      className="fixed left-3 sm:left-6 z-30 max-w-[calc(100vw-24px)] sm:max-w-[340px] bg-[#F4F2EE] text-[#0B0B0C] border border-[rgba(11,11,12,0.18)] px-4 py-3 pm-fade-in-300"
+      style={{ bottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}
     >
-      <div className="max-w-[1440px] mx-auto px-6 h-full flex items-center justify-between gap-4">
-        <p className="text-[12px] leading-none truncate">
+      <div className="flex items-center justify-between gap-4">
+        <p className="text-[12px] leading-[17px] text-[#0B0B0C]">
           Используем cookie.{' '}
-          <Link to="/privacy" className="underline underline-offset-2 text-[#B9B6AF] hover:text-[#F4F2EE]">
+          <Link to="/privacy" className="underline underline-offset-2 text-[#5C5A55] hover:text-[#0B0B0C]">
             Подробнее
           </Link>
         </p>
         <button
           type="button"
           onClick={accept}
-          className="text-[12px] font-medium text-[#F4F2EE] underline underline-offset-2 whitespace-nowrap shrink-0 cursor-pointer"
+          className="text-[12px] font-medium text-[#0B0B0C] border border-[#0B0B0C] px-2.5 py-1 hover:bg-[#0B0B0C] hover:text-[#F4F2EE] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           Понятно
         </button>

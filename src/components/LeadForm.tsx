@@ -62,42 +62,57 @@ export const LeadForm: React.FC<LeadFormProps> = ({
 
   if (sent) {
     return (
-      <div className="py-6 border-y border-[rgba(11,11,12,0.14)] space-y-2">
-        <p className="text-[16px] font-medium">Заявка отправлена.</p>
+      <div className="py-6 border-y border-[rgba(11,11,12,0.14)] space-y-2 pm-fade-in-300">
+        <p className="text-[16px] font-medium">Заявка отправлена</p>
         <p className="text-[14px] text-[#5C5A55]">Менеджер свяжется с вами в рабочее время.</p>
       </div>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <input
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Ваше имя"
-          maxLength={80}
-          className="w-full h-12 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[16px] outline-none focus:border-[#0B0B0C]"
-        />
-        <input
-          type="tel"
-          inputMode="tel"
-          value={phone}
-          onChange={(e) => setPhone(formatPhoneInput(e.target.value))}
-          placeholder="+7 (999) 000-00-00"
-          className="w-full h-12 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[16px] tabular-nums outline-none focus:border-[#0B0B0C]"
-        />
+    <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+        <label className="block space-y-1.5" htmlFor={`${idPrefix}-name`}>
+          <span className="block text-[12px] leading-[16px] text-[#5C5A55]">Имя</span>
+          <input
+            id={`${idPrefix}-name`}
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Александр"
+            maxLength={80}
+            className="w-full h-11 px-0 bg-transparent border-0 border-b border-[rgba(11,11,12,0.28)] rounded-none text-[16px] text-[#0B0B0C] placeholder:text-[#5C5A55]/55 outline-none focus:border-[#0B0B0C] transition-colors"
+          />
+        </label>
+
+        <label className="block space-y-1.5" htmlFor={`${idPrefix}-phone`}>
+          <span className="block text-[12px] leading-[16px] text-[#5C5A55]">Телефон</span>
+          <input
+            id={`${idPrefix}-phone`}
+            type="tel"
+            inputMode="tel"
+            value={phone}
+            onChange={(e) => setPhone(formatPhoneInput(e.target.value))}
+            placeholder="+7 (999) 000-00-00"
+            className="w-full h-11 px-0 bg-transparent border-0 border-b border-[rgba(11,11,12,0.28)] rounded-none text-[16px] text-[#0B0B0C] placeholder:text-[#5C5A55]/55 tabular-nums outline-none focus:border-[#0B0B0C] transition-colors"
+          />
+        </label>
       </div>
 
-      <input
-        type="text"
-        value={comment}
-        onChange={(e) => setComment(e.target.value)}
-        placeholder="Пожелания или вопрос (необязательно)"
-        maxLength={240}
-        className="w-full h-12 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[16px] outline-none focus:border-[#0B0B0C]"
-      />
+      <label className="block space-y-1.5" htmlFor={`${idPrefix}-comment`}>
+        <span className="block text-[12px] leading-[16px] text-[#5C5A55]">
+          Пожелания или вопрос (необязательно)
+        </span>
+        <input
+          id={`${idPrefix}-comment`}
+          type="text"
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+          placeholder="Модель, бюджет или удобное время"
+          maxLength={240}
+          className="w-full h-11 px-0 bg-transparent border-0 border-b border-[rgba(11,11,12,0.28)] rounded-none text-[16px] text-[#0B0B0C] placeholder:text-[#5C5A55]/55 outline-none focus:border-[#0B0B0C] transition-colors"
+        />
+      </label>
 
       <ConsentCheckbox checked={consent} onChange={setConsent} id={`${idPrefix}-consent`} />
 
@@ -110,9 +125,9 @@ export const LeadForm: React.FC<LeadFormProps> = ({
       <button
         type="submit"
         disabled={submitting}
-        className="h-14 px-8 bg-[#0B0B0C] text-[#F4F2EE] text-[15px] font-semibold cursor-pointer hover:opacity-90 disabled:opacity-50"
+        className="h-14 px-8 bg-[#0B0B0C] text-[#F4F2EE] text-[15px] font-semibold cursor-pointer hover:opacity-90 disabled:cursor-wait"
       >
-        {submitting ? 'Отправка...' : submitLabel}
+        {submitting ? 'Отправляем…' : submitLabel}
       </button>
     </form>
   );

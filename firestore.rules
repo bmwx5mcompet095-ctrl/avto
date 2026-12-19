@@ -103,6 +103,19 @@ service cloud.firestore {
       && data.days is list && data.days.size() == 7;
     }
 
+    function isValidSubscription(data) {
+      return data.keys().hasAll(['contact', 'channel', 'filters', 'filterSummary', 'status', 'createdAt'])
+      && data.keys().hasOnly([
+        'contact', 'channel', 'filters', 'filterSummary', 'status', 'createdAt', 'createdAtLabel'
+      ])
+      && data.contact is string && data.contact.size() >= 3 && data.contact.size() <= 80
+      && data.channel in ['phone', 'telegram']
+      && data.filters is map && data.filters.size() <= 20
+      && data.filterSummary is string && data.filterSummary.size() <= 400
+      && data.status in ['Активна', 'Обработана']
+      && (!('createdAtLabel' in data) || (data.createdAtLabel is string && data.createdAtLabel.size() <= 40));
+    }
+
     // Connection check document
     match /test/connection {
       allow get: if true;
@@ -159,6 +172,22 @@ service cloud.firestore {
       allow get: if isValidId(scheduleId) && scheduleId == 'work';
       allow list, delete: if false;
       allow create, update: if isAdmin() && isValidId(scheduleId) && scheduleId == 'work' && isValidSchedule(incoming());
+    }
+
+    // New arrivals subscriptions (PII strictly locked to admin reads)
+    match /subscriptions/{subId} {
+      allow create: if isValidId(subId)
+        && isValidSubscription(incoming())
+        && incoming().status == 'Активна'
+        && incoming().createdAt == request.time;
+      allow get: if isAdmin() && isValidId(subId);
+      allow list: if isAdmin();
+      allow update: if isAdmin()
+        && isValidId(subId)
+        && isValidSubscription(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(subId);
     }
   }
 }

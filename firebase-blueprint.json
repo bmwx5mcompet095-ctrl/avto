@@ -125,6 +125,21 @@
         "days": { "type": "array" }
       },
       "required": ["days"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "New arrivals notification subscription with active catalog filter parameters (isolated PII).",
+      "type": "object",
+      "properties": {
+        "contact": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "channel": { "type": "string", "enum": ["phone", "telegram"] },
+        "filters": { "type": "object" },
+        "filterSummary": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["Активна", "Обработана"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdAtLabel": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["contact", "channel", "filters", "filterSummary", "status", "createdAt"]
     }
   },
   "firestore": {
@@ -147,6 +162,10 @@
     "/schedule/{scheduleId}": {
       "schema": { "$ref": "#/entities/WorkSchedule" },
       "description": "Weekly work schedule document (work). Public get; writable only by admin."
+    },
+    "/subscriptions/{subId}": {
+      "schema": { "$ref": "#/entities/Subscription" },
+      "description": "New arrivals alert subscriptions. Public create only; readable and manageable strictly by admin."
     }
   }
 }

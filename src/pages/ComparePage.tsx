@@ -69,9 +69,9 @@ export const ComparePage: React.FC = () => {
                       <div className="relative mb-3 aspect-[4/3] bg-[#E6E3DD] overflow-hidden">
                         <Link to={getCarUrl(car)} className="block w-full h-full">
                           {photo ? (
-                            <img src={photo} alt={car.title} className="w-full h-full object-cover" />
+                            <img src={photo} alt={car.title} className="w-full h-full object-cover object-center pm-car-photo" />
                           ) : (
-                            <CarPhotoPlaceholder />
+                            <CarPhotoPlaceholder compact={false} />
                           )}
                         </Link>
                         <button

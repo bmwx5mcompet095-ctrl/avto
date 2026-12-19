@@ -6,49 +6,18 @@ import { LeadForm } from '../components/LeadForm';
 import { LocationMapBlock } from '../components/LocationMapBlock';
 import { useApp } from '../context/AppContext';
 import { ABOUT_DATA } from '../data/about';
-import { COPY, FINANCE_CONFIG, RULES } from '../data/config';
-import { Car } from '../types/car';
-import { calculateCredit, formatWholeRub, getCreditRatePercent } from '../utils/credit.js';
-import { formatPrice, getPluralCars } from '../utils/format';
+import { COPY, RULES, SALON_NAME } from '../data/config';
+import { calculateCredit, formatRatePercent, formatWholeRub, getCreditRatePercent } from '../utils/credit.js';
+import { formatPrice, getPluralCars, hasMinCarPhotos } from '../utils/format';
 import { usePageSeo } from '../utils/seo';
-
-interface ShowcaseRowProps {
-  title: string;
-  cars: Car[];
-  to: string;
-}
-
-const ShowcaseRow: React.FC<ShowcaseRowProps> = ({ title, cars, to }) => {
-  if (cars.length < 2) return null;
-  return (
-    <section className="max-w-[1440px] mx-auto px-6 space-y-8">
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 className="text-[26px] leading-[32px] font-medium text-[#0B0B0C]">{title}</h2>
-        <Link
-          to={to}
-          className="text-[14px] text-[#0B0B0C] underline underline-offset-4 whitespace-nowrap shrink-0 hover:opacity-65"
-        >
-          Все →
-        </Link>
-      </div>
-
-      <div className="flex gap-6 overflow-x-auto snap-x snap-mandatory scrollbar-hide -mx-6 px-6 md:mx-0 md:px-0 md:grid md:grid-cols-2 lg:grid-cols-4 md:overflow-visible">
-        {cars.slice(0, 4).map((car) => (
-          <div key={car.id} className="w-[82%] shrink-0 snap-start md:w-auto">
-            <CarCard car={car} variant="showcase" />
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-};
 
 export const HomePage: React.FC = () => {
   const { publicCars, inStockCars, inStockCount, siteSettings, openBooking } = useApp();
   const ratePercent = getCreditRatePercent(siteSettings);
+  const salonName = siteSettings.salonName || SALON_NAME;
 
   usePageSeo({
-    title: `${siteSettings.salonName} — ${siteSettings.heroTitle}`,
+    title: `${salonName} — ${siteSettings.heroTitle}`,
     description: `${COPY.aboutOneLine} ${siteSettings.address}.`,
     image: siteSettings.heroPhoto || '/salon/hero.jpg',
     canonicalPath: '/',
@@ -73,33 +42,24 @@ export const HomePage: React.FC = () => {
     []
   );
 
-  // Showcase rows
+  // HomePage shows ONLY cars with >= 3 real non-placeholder photos (zero gray placeholders)
+  const homeQualifiedCars = useMemo(
+    () => inStockCars.filter((c) => hasMinCarPhotos(c, 3)),
+    [inStockCars]
+  );
+
+  // Single large carousel: "Новые поступления" (up to 6 cars)
   const newestCars = useMemo(
     () =>
-      [...inStockCars].sort(
-        (a, b) => Date.parse(b.addedAt || '0') - Date.parse(a.addedAt || '0')
-      ),
-    [inStockCars]
+      [...homeQualifiedCars]
+        .sort((a, b) => Date.parse(b.addedAt || '0') - Date.parse(a.addedAt || '0'))
+        .slice(0, 6),
+    [homeQualifiedCars]
   );
 
-  const suvCars = useMemo(
-    () => inStockCars.filter((c) => c.bodyType === 'Внедорожник' || c.bodyType === 'Купе-кроссовер'),
-    [inStockCars]
-  );
-
-  const coupeCars = useMemo(
-    () => inStockCars.filter((c) => c.bodyType === 'Купе'),
-    [inStockCars]
-  );
-
-  const sedanCars = useMemo(
-    () => inStockCars.filter((c) => c.bodyType === 'Седан' || c.bodyType === 'Лифтбек'),
-    [inStockCars]
-  );
-
-  // Payment picker bounds (20% down, 60 months)
+  // Payment picker bounds (20% down, 60 months) strictly on qualified cars
   const carPayments = useMemo(() => {
-    return inStockCars
+    return homeQualifiedCars
       .map((car) => {
         const downPayment = Math.round((car.price * 20) / 100);
         const res = calculateCredit({
@@ -111,14 +71,16 @@ export const HomePage: React.FC = () => {
         return { car, monthly: res.monthly };
       })
       .sort((a, b) => a.monthly - b.monthly);
-  }, [inStockCars, ratePercent]);
+  }, [homeQualifiedCars, ratePercent]);
 
-  const minPayment = carPayments.length > 0
-    ? Math.floor(carPayments[0].monthly / 10000) * 10000
-    : 100000;
-  const maxPayment = carPayments.length > 0
-    ? Math.ceil(carPayments[carPayments.length - 1].monthly / 10000) * 10000
-    : 800000;
+  const minPayment =
+    carPayments.length > 0
+      ? Math.floor(carPayments[0].monthly / 10000) * 10000
+      : 100000;
+  const maxPayment =
+    carPayments.length > 0
+      ? Math.ceil(carPayments[carPayments.length - 1].monthly / 10000) * 10000
+      : 800000;
 
   const [targetMonthly, setTargetMonthly] = useState<number>(() => {
     const def = 350000;
@@ -146,7 +108,7 @@ export const HomePage: React.FC = () => {
         {/* 4 thin vertical lines behind content */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 max-w-[1440px] mx-auto grid grid-cols-4 px-6"
+          className="pointer-events-none absolute inset-0 max-w-[1440px] mx-auto grid grid-cols-4 px-4 sm:px-6"
         >
           <div className="border-l border-[rgba(11,11,12,0.10)]" />
           <div className="border-l border-[rgba(11,11,12,0.10)]" />
@@ -154,18 +116,22 @@ export const HomePage: React.FC = () => {
           <div className="border-x border-[rgba(11,11,12,0.10)]" />
         </div>
 
-        {/* Spacer for header height */}
-        <div className="h-[80px] shrink-0" />
+        {/* Exact spacer: header (68px + safe-area) + 16px gap below header */}
+        <div
+          aria-hidden="true"
+          className="shrink-0"
+          style={{ height: 'calc(env(safe-area-inset-top) + 84px)' }}
+        />
 
         {/* Ghost Name + Photo overlap */}
-        <div className="relative w-full max-w-[1440px] mx-auto flex-1 flex flex-col justify-center">
+        <div className="relative w-full max-w-[1440px] mx-auto flex-1 flex flex-col justify-start sm:justify-center">
           <div
             ref={ghostRef}
             aria-hidden="true"
-            className="px-6 overflow-hidden select-none pointer-events-none z-0 -mb-[10vw] sm:-mb-[72px] lg:-mb-[88px]"
+            className="px-4 sm:px-6 overflow-hidden select-none pointer-events-none z-0 -mb-[9vw] sm:-mb-[64px] lg:-mb-[80px]"
           >
-            <div className="pm-hero-ghost-in font-model text-[#DAD6CE] whitespace-nowrap leading-[0.82] tracking-[-0.02em] text-[clamp(96px,34vw,180px)]">
-              {siteSettings.salonName}
+            <div className="pm-hero-ghost-in font-model text-[#DAD6CE] whitespace-nowrap leading-[0.84] tracking-[-0.02em] text-[clamp(72px,24vw,176px)]">
+              {salonName}
             </div>
           </div>
 
@@ -173,7 +139,7 @@ export const HomePage: React.FC = () => {
             <div className="pm-hero-photo-clip w-full aspect-[3/2] max-h-[58svh] overflow-hidden bg-[#E6E3DD]">
               <img
                 src={siteSettings.heroPhoto || '/salon/hero.jpg'}
-                alt={siteSettings.salonName}
+                alt={salonName}
                 className="pm-hero-photo-zoom w-full h-full object-cover object-center"
               />
             </div>
@@ -182,10 +148,10 @@ export const HomePage: React.FC = () => {
 
         {/* Copy & Primary CTA */}
         <div
-          className="relative z-10 max-w-[1440px] w-full mx-auto px-6 pt-6 space-y-6 pm-hero-fade-in"
-          style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 88px)' }}
+          className="relative z-10 max-w-[1440px] w-full mx-auto px-4 sm:px-6 pt-6 space-y-6 pm-hero-fade-in"
+          style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 64px)' }}
         >
-          <h1 className="text-[32px] sm:text-[40px] lg:text-[48px] leading-[1.12] font-medium tracking-[-0.01em] max-w-[18ch]">
+          <h1 className="text-[30px] sm:text-[40px] lg:text-[48px] leading-[1.12] font-medium tracking-[-0.01em] max-w-[18ch]">
             {siteSettings.heroTitle || COPY.heroTitle}
           </h1>
 
@@ -199,7 +165,7 @@ export const HomePage: React.FC = () => {
             </button>
             <Link
               to="/catalog"
-              className="text-[15px] font-medium text-[#0B0B0C] underline underline-offset-4 hover:opacity-65 transition-opacity whitespace-nowrap w-fit"
+              className="text-[15px] font-medium text-[#0B0B0C] underline underline-offset-4 hover:opacity-65 transition-opacity whitespace-nowrap w-fit tabular-nums"
             >
               Смотреть {getPluralCars(inStockCount)} →
             </Link>
@@ -228,30 +194,75 @@ export const HomePage: React.FC = () => {
       {/* Main Content Rhythm: 96px mobile / 144px desktop air */}
       <div className="pt-24 lg:pt-36 space-y-24 lg:space-y-36 pb-24 lg:pb-36">
         {/* 2. Brand logos strip */}
-        <section className="max-w-[1440px] mx-auto px-6">
+        <section className="max-w-[1440px] mx-auto px-4 sm:px-6">
           <BrandLogoStrip cars={publicCars} />
         </section>
 
-        {/* 3. Showcase horizontal carousels */}
-        <ShowcaseRow title="Новые поступления" cars={newestCars} to="/catalog?sort=newest" />
-        <ShowcaseRow title="Внедорожники" cars={suvCars} to="/catalog?body=Внедорожник" />
-        <ShowcaseRow title="Купе" cars={coupeCars} to="/catalog?body=Купе" />
-        <ShowcaseRow title="Седаны" cars={sedanCars} to="/catalog?body=Седан" />
+        {/* 3. Single large carousel: Новые поступления (up to 6 cars with >= 3 photos) + category links row */}
+        <section className="max-w-[1440px] mx-auto px-4 sm:px-6 space-y-8">
+          {newestCars.length > 0 && (
+            <>
+              <div className="flex items-baseline justify-between gap-4">
+                <h2 className="text-[26px] leading-[32px] font-medium text-[#0B0B0C]">
+                  Новые поступления
+                </h2>
+                <Link
+                  to="/catalog?sort=newest"
+                  className="text-[14px] text-[#0B0B0C] underline underline-offset-4 whitespace-nowrap shrink-0 hover:opacity-65"
+                >
+                  Все →
+                </Link>
+              </div>
 
-        {/* 4. Payment Picker */}
+              <div className="flex gap-6 overflow-x-auto snap-x snap-mandatory scrollbar-hide -mx-4 px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
+                {newestCars.map((car) => (
+                  <div
+                    key={car.id}
+                    className="w-[84%] sm:w-[46%] lg:w-[calc((100%-48px)/3)] shrink-0 snap-start"
+                  >
+                    <CarCard car={car} variant="showcase" />
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          <nav
+            aria-label="Категории каталога"
+            className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-4 border-t border-[rgba(11,11,12,0.14)] text-[15px] text-[#0B0B0C]"
+          >
+            <Link to="/catalog?body=Внедорожник" className="hover:opacity-65 transition-opacity">
+              Внедорожники
+            </Link>
+            <span aria-hidden="true" className="text-[#5C5A55]">·</span>
+            <Link to="/catalog?body=Купе" className="hover:opacity-65 transition-opacity">
+              Купе
+            </Link>
+            <span aria-hidden="true" className="text-[#5C5A55]">·</span>
+            <Link to="/catalog?body=Седан" className="hover:opacity-65 transition-opacity">
+              Седаны
+            </Link>
+            <span aria-hidden="true" className="text-[#5C5A55]">·</span>
+            <Link to="/catalog" className="font-medium underline underline-offset-4 hover:opacity-65 transition-opacity">
+              Все авто →
+            </Link>
+          </nav>
+        </section>
+
+        {/* 4. Payment Picker (strictly on cars with >= 3 real photos) */}
         {carPayments.length > 0 && (
-          <section className="max-w-[1440px] mx-auto px-6 space-y-8">
+          <section className="max-w-[1440px] mx-auto px-4 sm:px-6 space-y-8">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[rgba(11,11,12,0.14)] pb-8">
               <div className="space-y-2">
                 <h2 className="text-[26px] leading-[32px] font-medium max-w-[26ch]">
                   {COPY.paymentHeading}
                 </h2>
-                <p className="text-[14px] text-[#5C5A55]">
-                  Предварительный расчёт: взнос 20%, срок 60 мес, ставка {ratePercent}%.
+                <p className="text-[14px] text-[#5C5A55] tabular-nums">
+                  Предварительный расчёт: взнос 20%, срок 60 мес, ставка {formatRatePercent(ratePercent)}%.
                 </p>
               </div>
               <Link
-                to={`/finance?down=20&term=60`}
+                to="/finance?down=20&term=60"
                 className="text-[14px] text-[#0B0B0C] underline underline-offset-4 whitespace-nowrap shrink-0 hover:opacity-65"
               >
                 Настроить →
@@ -259,7 +270,7 @@ export const HomePage: React.FC = () => {
             </div>
 
             <div className="max-w-[560px] space-y-2">
-              <p className="text-[36px] leading-[42px] font-medium tabular-nums">
+              <p className="text-[32px] sm:text-[36px] leading-[40px] font-medium tabular-nums">
                 до {formatWholeRub(targetMonthly)}
               </p>
               <input
@@ -288,7 +299,7 @@ export const HomePage: React.FC = () => {
                 </div>
                 <Link
                   to={`/catalog?maxPayment=${targetMonthly}`}
-                  className="inline-block text-[14px] underline underline-offset-4 hover:opacity-65"
+                  className="inline-block text-[14px] underline underline-offset-4 hover:opacity-65 tabular-nums"
                 >
                   Все подходящие ({matchingByPayment.length}) →
                 </Link>
@@ -302,7 +313,7 @@ export const HomePage: React.FC = () => {
         )}
 
         {/* 5. Two 50svh split screens (max 1 solid black block per page) */}
-        <section className="max-w-[1440px] mx-auto px-6 grid grid-cols-1 md:grid-cols-2">
+        <section className="max-w-[1440px] mx-auto px-4 sm:px-6 grid grid-cols-1 md:grid-cols-2">
           <Link
             to="/finance?tab=tradein"
             className="min-h-[45svh] bg-[#0B0B0C] text-[#F4F2EE] p-8 lg:p-12 flex flex-col justify-between hover:opacity-95 transition-opacity"
@@ -335,7 +346,7 @@ export const HomePage: React.FC = () => {
         </section>
 
         {/* 6. About salon (salon-1.webp and salon-2.webp <= 50% width!) */}
-        <section className="max-w-[1440px] mx-auto px-6 space-y-8">
+        <section className="max-w-[1440px] mx-auto px-4 sm:px-6 space-y-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div className="space-y-3 max-w-[60ch]">
               <h2 className="text-[26px] leading-[32px] font-medium">{COPY.aboutHeading}</h2>
@@ -364,7 +375,7 @@ export const HomePage: React.FC = () => {
         </section>
 
         {/* 7. Contacts & Lead Form (no iframe map) */}
-        <section className="max-w-[1440px] mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-12 pt-8 border-t border-[rgba(11,11,12,0.14)]">
+        <section className="max-w-[1440px] mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-12 pt-8 border-t border-[rgba(11,11,12,0.14)]">
           <div className="lg:col-span-5 space-y-6">
             <h2 className="text-[26px] leading-[32px] font-medium">{COPY.contactsHeading}</h2>
             <LocationMapBlock />

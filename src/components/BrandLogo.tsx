@@ -1,35 +1,81 @@
 import React from 'react';
-import { SALON_NAME } from '../data/config';
+import { getSalonInitials, SALON_NAME } from '../data/config';
 
 interface BrandLogoProps {
   surface?: 'light' | 'dark';
   label?: string;
+  showWordmark?: boolean;
 }
 
 export const BrandLogo: React.FC<BrandLogoProps> = ({
   surface = 'light',
   label = SALON_NAME,
+  showWordmark = true,
 }) => {
-  const parts = label.trim().split(/\s+/);
-  const first = parts[0] || label;
+  const effectiveLabel = label.trim() || SALON_NAME;
+  const initials = getSalonInitials(effectiveLabel);
+  const parts = effectiveLabel.split(/\s+/);
+  const first = parts[0] || effectiveLabel;
   const rest = parts.slice(1).join(' ');
+  const isDark = surface === 'dark';
 
   return (
     <span
-      className={`inline-flex items-baseline gap-2 whitespace-nowrap shrink-0 select-none ${
-        surface === 'dark' ? 'text-[#F4F2EE]' : 'text-[#0B0B0C]'
+      className={`inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 select-none ${
+        isDark ? 'text-[#F4F2EE]' : 'text-[#0B0B0C]'
       }`}
     >
-      <span className="font-semibold uppercase tracking-[0.06em] text-[15px] sm:text-[16px] leading-none">
-        {first}
-      </span>
-      {rest && (
-        <span
-          className={`font-normal uppercase tracking-[0.12em] text-[12px] leading-none ${
-            surface === 'dark' ? 'text-[#B9B6AF]' : 'text-[#5C5A55]'
-          }`}
+      <svg
+        width="26"
+        height="26"
+        viewBox="0 0 26 26"
+        fill="none"
+        aria-hidden="true"
+        className="shrink-0"
+      >
+        <rect
+          width="26"
+          height="26"
+          fill={isDark ? '#F4F2EE' : '#0B0B0C'}
+        />
+        <rect
+          x="2.5"
+          y="2.5"
+          width="21"
+          height="21"
+          stroke={isDark ? '#0B0B0C' : '#F4F2EE'}
+          strokeOpacity="0.3"
+          strokeWidth="1"
+        />
+        <text
+          x="13"
+          y="13.5"
+          textAnchor="middle"
+          dominantBaseline="central"
+          fill={isDark ? '#0B0B0C' : '#F4F2EE'}
+          fontSize="9.5"
+          fontWeight="600"
+          letterSpacing="0.04em"
+          fontFamily="Montserrat, system-ui, sans-serif"
         >
-          {rest}
+          {initials}
+        </text>
+      </svg>
+
+      {showWordmark && (
+        <span className="inline-flex items-baseline gap-2">
+          <span className="font-semibold uppercase tracking-[0.06em] text-[15px] sm:text-[16px] leading-none">
+            {first}
+          </span>
+          {rest && (
+            <span
+              className={`font-normal uppercase tracking-[0.12em] text-[12px] leading-none ${
+                isDark ? 'text-[#B9B6AF]' : 'text-[#5C5A55]'
+              }`}
+            >
+              {rest}
+            </span>
+          )}
         </span>
       )}
     </span>

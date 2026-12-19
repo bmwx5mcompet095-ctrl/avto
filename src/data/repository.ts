@@ -21,6 +21,9 @@ import {
   LeadRecord,
   LeadStatus,
   SiteSettings,
+  SubscriptionChannel,
+  SubscriptionRecord,
+  SubscriptionStatus,
   WorkScheduleDay,
 } from '../types/car';
 import { resizeImageFile } from '../utils/format';
@@ -272,4 +275,108 @@ export async function uploadResizedImage(
   const storageRef = ref(storage, `${folder}/${safeName}`);
   await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
   return getDownloadURL(storageRef);
+}
+
+export interface CreateSubscriptionInput {
+  contact: string;
+  channel: SubscriptionChannel;
+  filters: Record<string, string>;
+  filterSummary: string;
+}
+
+export async function createSubscription(input: CreateSubscriptionInput): Promise<string> {
+  const id = makeSafeId('sub');
+  const path = `subscriptions/${id}`;
+  const createdAtLabel = new Intl.DateTimeFormat('ru-RU', {
+    timeZone: 'Europe/Moscow',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date());
+
+  const cleanFilters: Record<string, string> = {};
+  Object.entries(input.filters)
+    .slice(0, 20)
+    .forEach(([k, v]) => {
+      const key = k.trim().slice(0, 40);
+      const val = String(v ?? '').trim().slice(0, 120);
+      if (key && val) cleanFilters[key] = val;
+    });
+
+  const payload = {
+    contact: input.contact.trim().slice(0, 80),
+    channel: input.channel,
+    filters: cleanFilters,
+    filterSummary: (input.filterSummary.trim() || 'Все новые поступления').slice(0, 400),
+    status: 'Активна' as SubscriptionStatus,
+    createdAt: serverTimestamp(),
+    createdAtLabel,
+  };
+
+  try {
+    await setDoc(doc(db, 'subscriptions', id), payload);
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function fetchSubscriptionsAdmin(): Promise<SubscriptionRecord[]> {
+  const path = 'subscriptions';
+  try {
+    const q = query(collection(db, path), orderBy('createdAt', 'desc'), limit(200));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data() as Record<string, unknown>;
+      const rawTs = data.createdAt as { toDate?: () => Date } | string | undefined;
+      const iso =
+        rawTs && typeof rawTs === 'object' && typeof rawTs.toDate === 'function'
+          ? rawTs.toDate().toISOString()
+          : typeof rawTs === 'string'
+            ? rawTs
+            : '';
+      const rawFilters = data.filters;
+      const filters: Record<string, string> = {};
+      if (rawFilters && typeof rawFilters === 'object') {
+        Object.entries(rawFilters as Record<string, unknown>).forEach(([k, v]) => {
+          filters[k] = String(v ?? '');
+        });
+      }
+      return {
+        id: d.id,
+        contact: String(data.contact || ''),
+        channel: (data.channel as SubscriptionChannel) || 'phone',
+        filters,
+        filterSummary: String(data.filterSummary || 'Все новые поступления'),
+        status: (data.status as SubscriptionStatus) || 'Активна',
+        createdAt: iso,
+        createdAtLabel: data.createdAtLabel ? String(data.createdAtLabel) : undefined,
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function updateSubscriptionStatusAdmin(
+  id: string,
+  status: SubscriptionStatus
+): Promise<void> {
+  const path = `subscriptions/${id}`;
+  try {
+    await updateDoc(doc(db, 'subscriptions', id), { status });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteSubscriptionAdmin(id: string): Promise<void> {
+  const path = `subscriptions/${id}`;
+  try {
+    await deleteDoc(doc(db, 'subscriptions', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
 }

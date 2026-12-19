@@ -9,14 +9,17 @@ import { cars as seedCars } from '../data/cars';
 import {
   deleteBlockedSlotAdmin,
   deleteLeadAdmin,
+  deleteSubscriptionAdmin,
   deleteVehicleAdmin,
   fetchAllVehiclesAdmin,
   fetchLeadsAdmin,
+  fetchSubscriptionsAdmin,
   saveBlockedSlotAdmin,
   saveSiteSettingsAdmin,
   saveVehicleAdmin,
   saveWorkScheduleAdmin,
   updateLeadStatusAdmin,
+  updateSubscriptionStatusAdmin,
   uploadResizedImage,
 } from '../data/repository';
 import { auth } from '../firebase';
@@ -29,6 +32,8 @@ import {
   LeadRecord,
   LeadStatus,
   SiteSettings,
+  SubscriptionRecord,
+  SubscriptionStatus,
   TransmissionType,
   WorkScheduleDay,
 } from '../types/car';
@@ -40,7 +45,7 @@ import {
 } from '../utils/format';
 import { usePageSeo } from '../utils/seo';
 
-type AdminTab = 'cars' | 'leads' | 'slots' | 'settings';
+type AdminTab = 'cars' | 'leads' | 'subscriptions' | 'slots' | 'settings';
 
 function createEmptyCar(): Car {
   const id = `car-${Date.now().toString(36)}`;
@@ -103,6 +108,7 @@ export const AdminPage: React.FC = () => {
   const [tab, setTab] = useState<AdminTab>('cars');
   const [cars, setCars] = useState<Car[]>([]);
   const [leads, setLeads] = useState<LeadRecord[]>([]);
+  const [subscriptions, setSubscriptions] = useState<SubscriptionRecord[]>([]);
   const [loadingData, setLoadingData] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -136,12 +142,14 @@ export const AdminPage: React.FC = () => {
     setLoadingData(true);
     setErrorMsg('');
     try {
-      const [remoteCars, remoteLeads] = await Promise.all([
+      const [remoteCars, remoteLeads, remoteSubs] = await Promise.all([
         fetchAllVehiclesAdmin(),
         fetchLeadsAdmin(),
+        fetchSubscriptionsAdmin(),
       ]);
       setCars(remoteCars);
       setLeads(remoteLeads);
+      setSubscriptions(remoteSubs);
     } catch (err) {
       setErrorMsg(
         err instanceof Error
@@ -418,6 +426,7 @@ export const AdminPage: React.FC = () => {
           [
             ['cars', `Автомобили (${cars.length})`],
             ['leads', `Заявки (${leads.length})`],
+            ['subscriptions', `Подписки (${subscriptions.length})`],
             ['slots', `Слоты и график`],
             ['settings', 'Настройки'],
           ] as Array<[AdminTab, string]>
@@ -807,6 +816,89 @@ export const AdminPage: React.FC = () => {
                     </td>
                   </tr>
                 ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+
+      {/* TAB: SUBSCRIPTIONS */}
+      {tab === 'subscriptions' && (
+        <div className="overflow-x-auto">
+          {subscriptions.length === 0 ? (
+            <p className="text-[14px] text-[#5C5A55] py-6">Подписок на новые поступления пока нет.</p>
+          ) : (
+            <table className="w-full text-left border-collapse text-[14px] min-w-[720px]">
+              <thead>
+                <tr className="border-b border-[rgba(11,11,12,0.14)] text-[#5C5A55]">
+                  <th className="py-3 pr-4 font-normal">Дата</th>
+                  <th className="py-3 pr-4 font-normal">Контакт</th>
+                  <th className="py-3 pr-4 font-normal">Фильтры</th>
+                  <th className="py-3 pr-4 font-normal">Статус</th>
+                  <th className="py-3 font-normal text-right">Действия</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[rgba(11,11,12,0.14)] align-top">
+                {subscriptions.map((sub) => {
+                  const href =
+                    sub.channel === 'telegram'
+                      ? `https://t.me/${sub.contact.replace(/^@/, '')}`
+                      : `tel:${sub.contact.replace(/\D/g, '').replace(/^8/, '7')}`;
+                  return (
+                    <tr key={sub.id}>
+                      <td className="py-3 pr-4 text-[12px] text-[#5C5A55] tabular-nums whitespace-nowrap">
+                        {sub.createdAtLabel || sub.createdAt.slice(0, 16)}
+                      </td>
+                      <td className="py-3 pr-4">
+                        <p className="font-medium tabular-nums">{sub.contact}</p>
+                        <p className="text-[12px] text-[#5C5A55]">
+                          {sub.channel === 'telegram' ? 'Telegram' : 'Телефон'}
+                        </p>
+                      </td>
+                      <td className="py-3 pr-4 max-w-[360px] text-[13px] text-[#5C5A55] tabular-nums">
+                        {sub.filterSummary}
+                      </td>
+                      <td className="py-3 pr-4">
+                        <select
+                          value={sub.status}
+                          onChange={async (e) => {
+                            const nextStatus = e.target.value as SubscriptionStatus;
+                            await updateSubscriptionStatusAdmin(sub.id, nextStatus);
+                            setSubscriptions((prev) =>
+                              prev.map((item) =>
+                                item.id === sub.id ? { ...item, status: nextStatus } : item
+                              )
+                            );
+                          }}
+                          className="h-9 px-2 bg-transparent border border-[rgba(11,11,12,0.2)] text-[13px]"
+                        >
+                          <option value="Активна">Активна</option>
+                          <option value="Обработана">Обработана</option>
+                        </select>
+                      </td>
+                      <td className="py-3 text-right whitespace-nowrap space-x-3 text-[13px]">
+                        <a
+                          href={href}
+                          target={sub.channel === 'telegram' ? '_blank' : undefined}
+                          rel={sub.channel === 'telegram' ? 'noopener noreferrer' : undefined}
+                          className="underline underline-offset-4"
+                        >
+                          {sub.channel === 'telegram' ? 'Открыть' : 'Позвонить'}
+                        </a>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await deleteSubscriptionAdmin(sub.id);
+                            setSubscriptions((prev) => prev.filter((item) => item.id !== sub.id));
+                          }}
+                          className="text-[#5C5A55] hover:text-[#B42318] cursor-pointer"
+                        >
+                          ×
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}

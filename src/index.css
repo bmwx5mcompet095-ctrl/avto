@@ -204,6 +204,53 @@
   );
 }
 
+/* Unified photo color treatment */
+.pm-car-photo {
+  filter: brightness(0.94) contrast(1.04) saturate(0.95);
+}
+
+/* Shimmer skeleton */
+@keyframes pmSkeleton {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.pm-skeleton {
+  background: linear-gradient(90deg, #E6E3DD 0%, #EFECE6 50%, #E6E3DD 100%);
+  background-size: 200% 100%;
+  animation: pmSkeleton 1.4s ease-in-out infinite;
+}
+
+/* Fade fallback for non-View-Transition browsers */
+@keyframes pmPageFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.pm-fade-in-300 {
+  animation: pmPageFade 300ms ease-out both;
+}
+
+/* View Transitions API smooth morph & fade */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 300ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-group(pm-car-hero-photo) {
+  animation-duration: 360ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition-duration: 0.01ms !important;
@@ -212,10 +259,17 @@
   .pm-hero-ghost-in,
   .pm-hero-photo-clip,
   .pm-hero-photo-zoom,
-  .pm-hero-fade-in {
+  .pm-hero-fade-in,
+  .pm-skeleton,
+  .pm-fade-in-300 {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
     clip-path: none !important;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root),
+  ::view-transition-group(pm-car-hero-photo) {
+    animation: none !important;
   }
 }

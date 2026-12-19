@@ -1,15 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { MessageCircle, Minus, Phone, Plus, Send } from 'lucide-react';
+import { MessageCircle, Minus, Phone, Plus, Send, Share2 } from 'lucide-react';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import { CarCard } from '../components/CarCard';
 import { Gallery } from '../components/Gallery';
 import { useApp } from '../context/AppContext';
-import { MANAGER_PROFILE } from '../data/config';
+import { MANAGERS, SALON_NAME } from '../data/config';
 import { trackEvent } from '../utils/analytics';
 import { calculateCredit, formatRatePercent, formatWholeRub, getCreditRatePercent } from '../utils/credit.js';
 import {
   buildCarMessageText,
+  buildCarShareUrl,
   buildTelegramUrl,
   buildWhatsAppUrl,
   formatMileage,
@@ -27,6 +28,8 @@ export const CarDetailPage: React.FC = () => {
   const { publicCars, siteSettings, openBooking } = useApp();
   const [specsOpen, setSpecsOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState('');
+  const salonName = siteSettings.salonName || SALON_NAME;
 
   const car = useMemo(() => {
     if (id) return publicCars.find((c) => c.id === id);
@@ -41,7 +44,7 @@ export const CarDetailPage: React.FC = () => {
   const ratePercent = getCreditRatePercent(siteSettings);
 
   usePageSeo({
-    title: car ? `${car.title}, ${car.year} — ${siteSettings.salonName}` : siteSettings.salonName,
+    title: car ? `${car.title}, ${car.year} — ${salonName}` : salonName,
     description: car ? `${car.title}, ${car.year}, ${formatMileage(car.mileage)}, ${formatPrice(car.price)}.` : '',
     image: car ? getFirstCarPhoto(car) || '/salon/hero.jpg' : '/salon/hero.jpg',
     canonicalPath: car ? `/car/${car.id}` : '/catalog',
@@ -58,9 +61,42 @@ export const CarDetailPage: React.FC = () => {
     ratePercent,
   }).monthly;
 
-  const messageText = buildCarMessageText({ car, mode: 'testdrive' });
+  const shareUrl = buildCarShareUrl(car);
+  const messageText = buildCarMessageText({
+    car,
+    mode: 'inquiry',
+    includeUrl: true,
+    salonName,
+  });
   const whatsappUrl = buildWhatsAppUrl(siteSettings.whatsappNumber, messageText);
   const telegramUrl = buildTelegramUrl(siteSettings.telegramUsername, messageText);
+
+  const handleShare = async () => {
+    const shareData = {
+      title: `${car.title}, ${car.year} — ${salonName}`,
+      text: `${car.title}, ${formatPrice(car.price)}`,
+      url: shareUrl,
+    };
+
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share(shareData);
+        return;
+      } catch {
+        // User cancelled or share unsupported for payload — fallback to clipboard
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setShareFeedback('Ссылка скопирована');
+    } catch {
+      setShareFeedback(shareUrl);
+    }
+    window.setTimeout(() => setShareFeedback(''), 2800);
+  };
+
+  const activeManager = MANAGERS.find((m) => m.name.trim().length > 0);
 
   const similarCars = publicCars
     .filter((c) => c.id !== car.id)
@@ -89,8 +125,8 @@ export const CarDetailPage: React.FC = () => {
   const showPriceHistory = Array.isArray(car.priceHistory) && car.priceHistory.length >= 3;
 
   return (
-    <div className="bg-[#F4F2EE] text-[#0B0B0C] pb-[104px]">
-      <div className="max-w-[1440px] mx-auto px-6 py-4">
+    <div className="bg-[#F4F2EE] text-[#0B0B0C] pb-[104px] pm-fade-in-300">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-4">
         <Breadcrumbs
           items={[
             { label: 'Главная', to: '/' },
@@ -101,20 +137,39 @@ export const CarDetailPage: React.FC = () => {
         />
       </div>
 
-      {/* Full-width Gallery */}
+      {/* Full-width 3:2 Gallery with thumbnail strip */}
       <div className="max-w-[1440px] mx-auto md:px-6">
-        <Gallery photos={car.photos} title={car.title} />
+        <Gallery carId={car.id} photos={car.photos} title={car.title} />
       </div>
 
-      <div className="max-w-[1440px] mx-auto px-6 pt-8 space-y-12 lg:space-y-16">
-        {/* Title & Price */}
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 pt-8 space-y-12 lg:space-y-16">
+        {/* Title, 28px Price & Share */}
         <section className="space-y-3 border-b border-[rgba(11,11,12,0.14)] pb-8">
-          <h1 className="text-[28px] sm:text-[36px] leading-[1.15] font-medium">
-            {car.title}
-          </h1>
-          <p className="text-[26px] sm:text-[32px] leading-[1.2] font-medium tabular-nums">
+          <div className="flex items-start justify-between gap-4">
+            <h1 className="text-[28px] sm:text-[36px] leading-[1.15] font-medium min-w-0">
+              {car.title}
+            </h1>
+            <button
+              type="button"
+              onClick={handleShare}
+              aria-label="Поделиться"
+              className="h-11 px-3 border border-[rgba(11,11,12,0.2)] inline-flex items-center gap-2 text-[13px] font-medium shrink-0 cursor-pointer hover:border-[#0B0B0C] transition-colors"
+            >
+              <Share2 size={15} strokeWidth={1.5} />
+              <span className="hidden sm:inline">Поделиться</span>
+            </button>
+          </div>
+
+          {shareFeedback && (
+            <p role="status" className="text-[12px] text-[#5C5A55]">
+              {shareFeedback}
+            </p>
+          )}
+
+          <p className="text-[28px] leading-[34px] font-medium tabular-nums">
             {formatPrice(car.price)}
           </p>
+
           <p className="text-[14px] text-[#5C5A55] tabular-nums">
             от {formatWholeRub(monthly30)}/мес · взнос 30%, 60 мес, ставка {formatRatePercent(ratePercent)}%{' '}
             <Link
@@ -146,6 +201,41 @@ export const CarDetailPage: React.FC = () => {
           </div>
         </section>
 
+        {/* Write about this car (WhatsApp / Telegram with prefilled text + car URL) */}
+        <section className="max-w-[760px] space-y-4">
+          <h2 className="text-[20px] font-medium">Написать по этому авто</h2>
+          <div className="flex flex-wrap gap-3">
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => trackEvent('wa_click', { carId: car.id, source: 'car_inquiry' })}
+              className="h-11 px-5 border border-[#0B0B0C] text-[14px] font-medium inline-flex items-center gap-2 hover:bg-[#0B0B0C] hover:text-[#F4F2EE] transition-colors"
+            >
+              <MessageCircle size={16} strokeWidth={1.5} />
+              <span>WhatsApp</span>
+            </a>
+            <a
+              href={telegramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => trackEvent('tg_click', { carId: car.id, source: 'car_inquiry' })}
+              className="h-11 px-5 border border-[#0B0B0C] text-[14px] font-medium inline-flex items-center gap-2 hover:bg-[#0B0B0C] hover:text-[#F4F2EE] transition-colors"
+            >
+              <Send size={16} strokeWidth={1.5} />
+              <span>Telegram</span>
+            </a>
+            <button
+              type="button"
+              onClick={handleShare}
+              className="h-11 px-5 border border-[rgba(11,11,12,0.22)] text-[14px] font-medium inline-flex items-center gap-2 hover:border-[#0B0B0C] transition-colors cursor-pointer sm:hidden"
+            >
+              <Share2 size={16} strokeWidth={1.5} />
+              <span>Поделиться</span>
+            </button>
+          </div>
+        </section>
+
         {/* Condition (only filled fields) */}
         {conditionRows.length > 0 && (
           <section className="space-y-4 max-w-[760px]">
@@ -154,7 +244,7 @@ export const CarDetailPage: React.FC = () => {
               {conditionRows.map((row) => (
                 <div key={row.label} className="py-4 flex flex-col sm:flex-row sm:justify-between gap-2 text-[14px]">
                   <dt className="text-[#5C5A55] shrink-0">{row.label}</dt>
-                  <dd className="text-[#0B0B0C] sm:text-right max-w-[52ch]">
+                  <dd className="text-[#0B0B0C] sm:text-right max-w-[52ch] tabular-nums">
                     {row.href ? (
                       <a
                         href={row.href}
@@ -189,7 +279,7 @@ export const CarDetailPage: React.FC = () => {
               {car.priceHistory.map((pt, i) => (
                 <div key={`${pt.date}-${i}`} className="py-3 flex justify-between">
                   <dt className="text-[#5C5A55]">{pt.date}</dt>
-                  <dd className="font-medium">{formatPrice(pt.price)}</dd>
+                  <dd className="font-medium tabular-nums">{formatPrice(pt.price)}</dd>
                 </div>
               ))}
             </dl>
@@ -209,10 +299,10 @@ export const CarDetailPage: React.FC = () => {
               {specsOpen ? <Minus size={18} strokeWidth={1.5} /> : <Plus size={18} strokeWidth={1.5} />}
             </button>
             {specsOpen && (
-              <dl className="pb-6 grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-3 text-[14px]">
+              <dl className="pb-6 grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-3 text-[14px] tabular-nums">
                 <div className="flex justify-between gap-4 border-b border-[rgba(11,11,12,0.08)] pb-2">
                   <dt className="text-[#5C5A55]">Двигатель</dt>
-                  <dd>{car.engine}</dd>
+                  <dd className="tabular-nums">{car.engine}</dd>
                 </div>
                 <div className="flex justify-between gap-4 border-b border-[rgba(11,11,12,0.08)] pb-2">
                   <dt className="text-[#5C5A55]">Топливо</dt>
@@ -260,29 +350,36 @@ export const CarDetailPage: React.FC = () => {
           )}
         </section>
 
-        {/* Manager row (initials fallback if no photo) */}
-        <section className="max-w-[760px] py-6 border-y border-[rgba(11,11,12,0.14)] flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4 min-w-0">
-            <div className="w-12 h-12 bg-[#ECE9E3] border border-[rgba(11,11,12,0.14)] flex items-center justify-center shrink-0 text-[14px] font-medium">
-              {MANAGER_PROFILE.photo ? (
-                <img src={MANAGER_PROFILE.photo} alt={MANAGER_PROFILE.name} className="w-full h-full object-cover" />
-              ) : (
-                'PM'
+        {/* Manager block: rendered strictly from MANAGERS[], hidden if empty */}
+        {activeManager && (
+          <section className="max-w-[760px] py-6 border-y border-[rgba(11,11,12,0.14)] flex items-center justify-between gap-4">
+            <div className="flex items-center gap-4 min-w-0">
+              {activeManager.photo && (
+                <div className="w-12 h-12 bg-[#ECE9E3] border border-[rgba(11,11,12,0.14)] overflow-hidden shrink-0">
+                  <img
+                    src={activeManager.photo}
+                    alt={activeManager.name}
+                    className="w-full h-full object-cover object-top"
+                  />
+                </div>
               )}
+              <div className="min-w-0">
+                <p className="caption-label text-[#5C5A55]">Ваш менеджер</p>
+                <p className="text-[16px] font-medium truncate">{activeManager.name}</p>
+                {activeManager.role && (
+                  <p className="text-[13px] text-[#5C5A55] truncate">{activeManager.role}</p>
+                )}
+              </div>
             </div>
-            <div className="min-w-0">
-              <p className="caption-label text-[#5C5A55]">Ваш менеджер</p>
-              <p className="text-[16px] font-medium truncate">{MANAGER_PROFILE.name}</p>
-            </div>
-          </div>
-          <a
-            href={siteSettings.phoneHref}
-            onClick={() => trackEvent('call_click', { source: 'car_manager' })}
-            className="text-[14px] underline underline-offset-4 whitespace-nowrap shrink-0"
-          >
-            Позвонить
-          </a>
-        </section>
+            <a
+              href={activeManager.phone ? `tel:${activeManager.phone.replace(/\D/g, '').replace(/^8/, '7')}` : siteSettings.phoneHref}
+              onClick={() => trackEvent('call_click', { source: 'car_manager' })}
+              className="text-[14px] underline underline-offset-4 whitespace-nowrap shrink-0"
+            >
+              Позвонить
+            </a>
+          </section>
+        )}
 
         {/* Similar (3) */}
         {similarCars.length > 0 && (
@@ -297,18 +394,19 @@ export const CarDetailPage: React.FC = () => {
         )}
       </div>
 
-      {/* Sticky Bottom Bar: 1 primary CTA + 3 round 48px buttons (WhatsApp, Telegram, Call) */}
+      {/* Sticky Bottom Bar: flex-1 primary CTA + 3 round 44px buttons, 8px gap, 16px side padding (fits 320px cleanly) */}
       <div
         className="fixed bottom-0 inset-x-0 z-30 bg-[#F4F2EE] border-t border-[rgba(11,11,12,0.14)]"
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}
       >
-        <div className="max-w-[1440px] mx-auto px-6 pt-3 flex items-center gap-3">
+        <div className="max-w-[1440px] mx-auto px-4 pt-3 flex items-center gap-2">
           <button
             type="button"
             onClick={() => openBooking({ mode: 'testdrive', car })}
-            className="flex-1 h-12 sm:h-14 px-5 bg-[#0B0B0C] text-[#F4F2EE] text-[15px] font-semibold cursor-pointer hover:opacity-90 whitespace-nowrap"
+            className="flex-1 min-w-0 h-11 sm:h-12 px-3 sm:px-5 bg-[#0B0B0C] text-[#F4F2EE] text-[14px] sm:text-[15px] font-semibold cursor-pointer hover:opacity-90 truncate"
           >
-            Записаться на тест-драйв
+            <span className="sm:hidden">Записаться</span>
+            <span className="hidden sm:inline">Записаться на тест-драйв</span>
           </button>
 
           <a
@@ -317,7 +415,7 @@ export const CarDetailPage: React.FC = () => {
             rel="noopener noreferrer"
             aria-label="WhatsApp"
             onClick={() => trackEvent('wa_click', { carId: car.id })}
-            className="w-12 h-12 rounded-full border border-[#0B0B0C] text-[#0B0B0C] inline-flex items-center justify-center shrink-0 hover:bg-[#0B0B0C] hover:text-[#F4F2EE] transition-colors"
+            className="w-11 h-11 rounded-full border border-[#0B0B0C] text-[#0B0B0C] inline-flex items-center justify-center shrink-0 hover:bg-[#0B0B0C] hover:text-[#F4F2EE] transition-colors"
           >
             <MessageCircle size={18} strokeWidth={1.5} />
           </a>
@@ -328,7 +426,7 @@ export const CarDetailPage: React.FC = () => {
             rel="noopener noreferrer"
             aria-label="Telegram"
             onClick={() => trackEvent('tg_click', { carId: car.id })}
-            className="w-12 h-12 rounded-full border border-[#0B0B0C] text-[#0B0B0C] inline-flex items-center justify-center shrink-0 hover:bg-[#0B0B0C] hover:text-[#F4F2EE] transition-colors"
+            className="w-11 h-11 rounded-full border border-[#0B0B0C] text-[#0B0B0C] inline-flex items-center justify-center shrink-0 hover:bg-[#0B0B0C] hover:text-[#F4F2EE] transition-colors"
           >
             <Send size={18} strokeWidth={1.5} />
           </a>
@@ -337,7 +435,7 @@ export const CarDetailPage: React.FC = () => {
             href={siteSettings.phoneHref}
             aria-label="Позвонить"
             onClick={() => trackEvent('call_click', { carId: car.id })}
-            className="w-12 h-12 rounded-full border border-[#0B0B0C] text-[#0B0B0C] inline-flex items-center justify-center shrink-0 hover:bg-[#0B0B0C] hover:text-[#F4F2EE] transition-colors"
+            className="w-11 h-11 rounded-full border border-[#0B0B0C] text-[#0B0B0C] inline-flex items-center justify-center shrink-0 hover:bg-[#0B0B0C] hover:text-[#F4F2EE] transition-colors"
           >
             <Phone size={18} strokeWidth={1.5} />
           </a>

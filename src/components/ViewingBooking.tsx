@@ -715,27 +715,27 @@ export const ViewingBooking: React.FC = () => {
             )}
 
             {/* Name & Phone */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-              <label className="block space-y-1">
-                <span className="text-[12px] text-[#5C5A55]">Имя</span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-1">
+              <label className="block space-y-1.5">
+                <span className="block text-[12px] leading-[16px] text-[#5C5A55]">Имя</span>
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Алексей"
                   maxLength={80}
-                  className="w-full h-12 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[16px] focus:border-[#0B0B0C] outline-none"
+                  className="w-full h-11 px-0 bg-transparent border-0 border-b border-[rgba(11,11,12,0.28)] rounded-none text-[16px] placeholder:text-[#5C5A55]/55 focus:border-[#0B0B0C] outline-none transition-colors"
                 />
               </label>
-              <label className="block space-y-1">
-                <span className="text-[12px] text-[#5C5A55]">Телефон</span>
+              <label className="block space-y-1.5">
+                <span className="block text-[12px] leading-[16px] text-[#5C5A55]">Телефон</span>
                 <input
                   type="tel"
                   inputMode="tel"
                   value={phone}
                   onChange={(e) => setPhone(formatPhoneInput(e.target.value))}
                   placeholder="+7 (999) 000-00-00"
-                  className="w-full h-12 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[16px] tabular-nums focus:border-[#0B0B0C] outline-none"
+                  className="w-full h-11 px-0 bg-transparent border-0 border-b border-[rgba(11,11,12,0.28)] rounded-none text-[16px] placeholder:text-[#5C5A55]/55 tabular-nums focus:border-[#0B0B0C] outline-none transition-colors"
                 />
               </label>
             </div>
@@ -759,14 +759,14 @@ export const ViewingBooking: React.FC = () => {
             <button
               type="submit"
               disabled={submitting}
-              className={`w-full h-14 text-[15px] font-semibold transition-opacity cursor-pointer ${
-                isValid && !submitting
+              className={`w-full h-14 text-[15px] font-semibold transition-opacity cursor-pointer disabled:cursor-wait ${
+                submitting || isValid
                   ? 'bg-[#0B0B0C] text-[#F4F2EE] hover:opacity-90'
                   : 'bg-[#0B0B0C]/45 text-[#F4F2EE]'
               }`}
             >
               {submitting
-                ? 'Отправка...'
+                ? 'Отправляем…'
                 : activeDateOpt
                   ? `Записаться на ${startStr}, ${activeDateOpt.longLabel}`
                   : 'Записаться'}

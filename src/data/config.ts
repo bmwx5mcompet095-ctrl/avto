@@ -78,14 +78,18 @@ export const LEGAL_REQUISITES = {
   ogrn: '',
 };
 
-export const MANAGER_PROFILE: ManagerProfile = {
-  name: 'Отдел продаж Prestige Motors',
-  role: 'Консультация и организация просмотра',
-  photo: '',
-  phone: SALON_PHONE,
-  telegram: SALON_TELEGRAM,
-  whatsapp: SALON_WHATSAPP,
-};
+export function getSalonInitials(name = SALON_NAME): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return 'PM';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return `${words[0][0] || ''}${words[1][0] || ''}`.toUpperCase();
+}
+
+/**
+ * Список менеджеров для блока «Ваш менеджер» на странице авто.
+ * Если массив пуст — блок не отображается.
+ */
+export const MANAGERS: ManagerProfile[] = [];
 
 export const TEAM: TeamMember[] = [
   { id: 'sales', name: 'Отдел продаж', role: 'Подбор, показ и сопровождение сделки' },
