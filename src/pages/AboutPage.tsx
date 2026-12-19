@@ -1,190 +1,115 @@
 import React from 'react';
-import { BrandLogo } from '../components/BrandLogo';
-import { Breadcrumbs } from '../components/Breadcrumbs';
-import { ManagerBlock } from '../components/ManagerBlock';
+import { useApp } from '../context/AppContext';
 import { ABOUT_DATA } from '../data/about';
-import { SITE_CONFIG, getLegalRequisitesLines, isDataFilled } from '../data/config';
-import { trackEvent } from '../utils/analytics';
+import { getLegalRequisitesLines, MAP_LINKS, TEAM } from '../data/config';
 import { usePageSeo } from '../utils/seo';
 
 export const AboutPage: React.FC = () => {
+  const { siteSettings } = useApp();
+  const legalLines = getLegalRequisitesLines(siteSettings);
+
   usePageSeo({
-    title: `О салоне — ${SITE_CONFIG.brandName}`,
-    description:
-      'Два правила работы, условия приёмки и проверки автомобилей и фотографии постов салона на Кутузовском проспекте, 48.',
-    canonicalPath: '/o-salone',
+    title: `О салоне — ${siteSettings.salonName}`,
+    description: ABOUT_DATA.lead,
+    canonicalPath: '/about',
   });
 
-  const legalLines = getLegalRequisitesLines();
-
   return (
-    <div className="bg-[#FFFFFF] text-[#111317]">
-      <section className="bg-[#0A0A0B] text-[#FFFFFF] py-12 sm:py-16 border-b border-[#2A2D33]">
-        <div className="max-w-[1360px] mx-auto px-4 md:px-8 space-y-6 text-left">
-          <Breadcrumbs
-            surface="dark"
-            items={[{ label: 'Главная', to: '/' }, { label: 'О салоне' }]}
-          />
-          <h1 className="font-display font-extrabold text-[34px] sm:text-[56px] leading-[1.02] tracking-[-0.02em]">
-            О салоне {SITE_CONFIG.brandName}
-          </h1>
+    <div className="bg-[#F4F2EE] text-[#0B0B0C] py-12 lg:py-20">
+      <div className="max-w-[1440px] mx-auto px-6 space-y-20 lg:space-y-24">
+        <section className="space-y-4 max-w-[60ch]">
+          <h1 className="text-[32px] leading-[36px] font-medium">О салоне</h1>
+          <p className="text-[16px] leading-[26px] text-[#5C5A55]">{ABOUT_DATA.lead}</p>
+        </section>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-            <div className="lg:col-span-7 space-y-4">
-              {ABOUT_DATA.story.map((p) => (
-                <p key={p.slice(0, 20)} className="text-[15px] leading-[1.6] text-[#9AA0A6]">
-                  {p}
-                </p>
-              ))}
+        {/* salon-1.webp & salon-2.webp (<= 50% viewport width on desktop) */}
+        <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {ABOUT_DATA.salonPhotos.map((photo) => (
+            <div key={photo.src} className="w-full aspect-[4/3] overflow-hidden bg-[#E6E3DD]">
+              <img src={photo.src} alt={photo.alt} className="w-full h-full object-cover" />
             </div>
+          ))}
+        </section>
 
-            <div className="lg:col-span-5 border-t border-[#2A2D33] pt-5 space-y-3">
-              <p className="text-[12px] uppercase tracking-[0.08em] text-[#9AA0A6]">
-                Условия и документы
-              </p>
-              <dl className="divide-y divide-[#2A2D33] text-[14px]">
-                <div className="py-2.5 flex items-baseline justify-between gap-4">
-                  <dt className="text-[#9AA0A6]">Проверка со своим экспертом</dt>
-                  <dd className="text-[#FFFFFF]">
-                    {SITE_CONFIG.expertAllowed ? 'Разрешена' : 'По согласованию'}
-                  </dd>
-                </div>
-                <div className="py-2.5 flex items-baseline justify-between gap-4">
-                  <dt className="text-[#9AA0A6]">Фиксация цены по записи</dt>
-                  <dd className="tabular-nums text-[#FFFFFF]">
-                    {SITE_CONFIG.priceLockHours}{'\u00A0'}ч
-                  </dd>
-                </div>
-                <div className="py-2.5 flex items-baseline justify-between gap-4">
-                  <dt className="text-[#9AA0A6]">Слот на подъёмнике</dt>
-                  <dd className="tabular-nums text-[#FFFFFF]">
-                    {SITE_CONFIG.expertSlotMinutes}{'\u00A0'}мин
-                  </dd>
-                </div>
-                {isDataFilled(SITE_CONFIG.foundedYear) && (
-                  <div className="py-2.5 flex items-baseline justify-between gap-4">
-                    <dt className="text-[#9AA0A6]">Год открытия</dt>
-                    <dd className="tabular-nums text-[#FFFFFF]">{SITE_CONFIG.foundedYear}</dd>
-                  </div>
-                )}
-              </dl>
-              {legalLines.length > 0 && (
-                <p className="text-[13px] text-[#9AA0A6] pt-3 border-t border-[#2A2D33] tabular-nums">
-                  {legalLines.join(' · ')}
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Принципы приёмки — без нумерации 01/02/03 */}
-      <section className="py-14 sm:py-20 border-b border-[#E3E5E8]">
-        <div className="max-w-[1360px] mx-auto px-4 md:px-8 space-y-6 text-left">
-          <h2 className="font-display font-extrabold text-[28px] sm:text-[36px] leading-tight tracking-[-0.02em]">
-            Принципы приёмки
-          </h2>
-          <div className="border-t border-[#E3E5E8] divide-y divide-[#E3E5E8]">
-            {ABOUT_DATA.principles.map((p) => (
-              <div
-                key={p.title}
-                className="py-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-baseline"
-              >
-                <div className="lg:col-span-5 space-y-1">
-                  <h3 className="font-display font-bold text-[19px] leading-snug">{p.title}</h3>
-                  <p className="text-[14px] text-[#5A5F66]">{p.description}</p>
-                </div>
-                <p className="lg:col-span-7 text-[14px] leading-[1.55] text-[#111317]">
-                  {p.example}
-                </p>
-              </div>
+        {/* How we work (4 lines) */}
+        <section className="max-w-[760px] space-y-6">
+          <h2 className="text-[26px] leading-[32px] font-medium">Как мы работаем</h2>
+          <ol className="divide-y divide-[rgba(11,11,12,0.14)] border-y border-[rgba(11,11,12,0.14)]">
+            {ABOUT_DATA.howWeWork.map((line, idx) => (
+              <li key={line} className="py-5 flex items-baseline gap-6 text-[16px] leading-[24px]">
+                <span className="text-[12px] text-[#5C5A55] tabular-nums shrink-0">
+                  0{idx + 1}
+                </span>
+                <span>{line}</span>
+              </li>
             ))}
-          </div>
-        </div>
-      </section>
+          </ol>
+        </section>
 
-      {/* Мозаика салона без скруглений (ilusso style) */}
-      <section className="py-14 sm:py-20 border-b border-[#E3E5E8]">
-        <div className="max-w-[1360px] mx-auto px-4 md:px-8 space-y-8 text-left">
-          <h2 className="font-display font-extrabold text-[28px] sm:text-[36px] leading-tight tracking-[-0.02em]">
-            Пространство салона и посты осмотра
-          </h2>
-
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-0">
-            {ABOUT_DATA.salonPhotos.slice(0, 4).map((item, idx) => {
-              const colSpan = idx === 0 || idx === 3 ? 'md:col-span-7' : 'md:col-span-5';
-              return (
-                <figure key={item.caption} className={colSpan}>
-                  <div className="relative aspect-[16/10] w-full overflow-hidden rounded-none bg-[#E7E6E3]">
-                    <img
-                      src={item.src}
-                      alt={item.caption}
-                      width={1000}
-                      height={625}
-                      loading="lazy"
-                      decoding="async"
-                      className="w-full h-full object-cover rounded-none"
-                    />
-                    {item.isPlaceholder && (
-                      <span className="absolute bottom-2.5 left-2.5 px-2.5 py-1 bg-[#0A0A0B]/85 text-[#FFFFFF] font-display text-[10px] font-semibold uppercase tracking-[0.1em] leading-none">
-                        ФОТО-ПРИМЕР
-                      </span>
-                    )}
+        {/* Team (no AI portraits; initials fallback) */}
+        {TEAM.length > 0 && (
+          <section className="space-y-6">
+            <h2 className="text-[26px] leading-[32px] font-medium">Команда</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {TEAM.map((member) => {
+                const initials = member.name
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((p) => p[0])
+                  .join('')
+                  .toUpperCase();
+                return (
+                  <div
+                    key={member.id}
+                    className="flex items-center gap-4 py-4 border-t border-[rgba(11,11,12,0.14)]"
+                  >
+                    <div className="w-14 h-14 bg-[#ECE9E3] border border-[rgba(11,11,12,0.14)] flex items-center justify-center shrink-0 text-[14px] font-medium">
+                      {member.photo ? (
+                        <img src={member.photo} alt={member.name} className="w-full h-full object-cover" />
+                      ) : (
+                        initials
+                      )}
+                    </div>
+                    <div>
+                      <p className="text-[16px] font-medium">{member.name}</p>
+                      <p className="text-[14px] text-[#5C5A55]">{member.role}</p>
+                    </div>
                   </div>
-                  <figcaption className="py-3 pr-4 text-[13px] text-[#5A5F66]">
-                    {item.caption}
-                  </figcaption>
-                </figure>
-              );
-            })}
-          </div>
-
-          <div className="bg-[#0A0A0B] text-[#FFFFFF] p-7 sm:p-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6 rounded-none">
-            <div className="space-y-2">
-              <BrandLogo surface="dark" />
-              <p className="text-[14px] text-[#9AA0A6]">
-                {SITE_CONFIG.address} · {SITE_CONFIG.workHours}
-              </p>
+                );
+              })}
             </div>
+          </section>
+        )}
+
+        {/* Reviews link (no invented rating!) & Legal requisites */}
+        <section className="grid grid-cols-1 md:grid-cols-2 gap-10 pt-8 border-t border-[rgba(11,11,12,0.14)]">
+          <div className="space-y-3">
+            <h2 className="text-[20px] font-medium">Отзывы клиентов</h2>
+            <p className="text-[14px] text-[#5C5A55] max-w-[46ch]">
+              Актуальные отзывы о работе салона доступны на внешней площадке без редактирования.
+            </p>
             <a
-              href={SITE_CONFIG.phoneHref}
-              onClick={() => trackEvent('click_call', { source: 'about_page' })}
-              className="min-h-[48px] px-7 rounded-full bg-[#FFFFFF] text-[#0A0A0B] hover:bg-[#E7E6E3] font-display text-[12px] font-bold uppercase tracking-[0.06em] inline-flex items-center justify-center transition-colors duration-200 self-start whitespace-nowrap"
+              href={MAP_LINKS.yandexReviews}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block text-[14px] underline underline-offset-4"
             >
-              Позвонить · {SITE_CONFIG.phone}
+              Открыть отзывы на Яндекс Картах →
             </a>
           </div>
-        </div>
-      </section>
 
-      {SITE_CONFIG.reviews.length > 0 && (
-        <section className="py-14 sm:py-20 border-b border-[#E3E5E8]">
-          <div className="max-w-[1360px] mx-auto px-4 md:px-8 space-y-6 text-left">
-            <h2 className="font-display font-extrabold text-[28px] sm:text-[36px] leading-tight tracking-[-0.02em]">
-              Отзывы покупателей
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 border-t border-[#E3E5E8] pt-6">
-              {SITE_CONFIG.reviews.map((rev) => (
-                <div
-                  key={`${rev.author}-${rev.date}`}
-                  className="space-y-2 border-b border-[#E3E5E8] pb-5"
-                >
-                  <p className="text-[15px]">{rev.text}</p>
-                  <p className="text-[13px] text-[#5A5F66]">
-                    {rev.author} · {rev.carTitle} · {rev.date}
-                  </p>
-                </div>
-              ))}
+          {legalLines.length > 0 && (
+            <div className="space-y-2">
+              <h2 className="text-[20px] font-medium">Реквизиты</h2>
+              <div className="text-[14px] text-[#5C5A55] space-y-1 tabular-nums">
+                {legalLines.map((line) => (
+                  <p key={line}>{line}</p>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </section>
-      )}
-
-      <section className="py-14 sm:py-20">
-        <div className="max-w-[1360px] mx-auto px-4 md:px-8">
-          <ManagerBlock surface="light" />
-        </div>
-      </section>
+      </div>
     </div>
   );
 };

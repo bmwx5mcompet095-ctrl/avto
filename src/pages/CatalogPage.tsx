@@ -1,484 +1,688 @@
 import React, { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Breadcrumbs } from '../components/Breadcrumbs';
+import { Link, useSearchParams } from 'react-router-dom';
+import { SlidersHorizontal, X } from 'lucide-react';
+import { BrandLogoStrip } from '../components/BrandLogoStrip';
 import { CarCard } from '../components/CarCard';
-import { CarFilters, FilterState } from '../components/CarFilters';
-import { Icon } from '../components/Icon';
+import { DualRangeSlider } from '../components/DualRangeSlider';
 import { LeadForm } from '../components/LeadForm';
-import { ManagerBlock } from '../components/ManagerBlock';
-import { CatalogSkeletonGrid } from '../components/Skeletons';
-import { Button, Chip, Sheet } from '../components/ui/UiKit';
 import { useApp } from '../context/AppContext';
-import { SITE_CONFIG } from '../data/config';
-import { trackEvent } from '../utils/analytics';
-import { formatPrice, hasCarPhotos, sortWithPhotosFirst } from '../utils/format';
+import { COLOR_SWATCHES } from '../data/config';
+import { BodyType, DriveType, FuelType, TransmissionType } from '../types/car';
+import { calculateCredit, getCreditRatePercent } from '../utils/credit.js';
+import { formatMileage, formatPrice } from '../utils/format';
 import { usePageSeo } from '../utils/seo';
 
-type SortOption =
-  | 'with_photos'
-  | 'price_asc'
-  | 'price_desc'
-  | 'year_desc'
-  | 'mileage_asc';
+const BODY_OPTIONS: BodyType[] = ['Внедорожник', 'Купе-кроссовер', 'Купе', 'Седан', 'Лифтбек'];
+const GEARBOX_OPTIONS: TransmissionType[] = ['Автомат', 'Робот', 'Вариатор', 'Механика'];
+const DRIVE_OPTIONS: DriveType[] = ['Полный', 'Задний', 'Передний'];
+const FUEL_OPTIONS: FuelType[] = ['Бензин', 'Дизель', 'Гибрид', 'Электро'];
 
-const SORT_LABELS: Record<SortOption, string> = {
-  with_photos: 'Сначала с фото',
-  price_asc: 'Дешевле',
-  price_desc: 'Дороже',
-  year_desc: 'Новее',
-  mileage_asc: 'Меньше пробег',
-};
+function buildHistogram(values: number[], min: number, max: number, bins = 18): number[] {
+  const counts = new Array(bins).fill(0);
+  const span = Math.max(1, max - min);
+  for (const v of values) {
+    const idx = Math.min(bins - 1, Math.max(0, Math.floor(((v - min) / span) * bins)));
+    counts[idx] += 1;
+  }
+  return counts;
+}
 
 export const CatalogPage: React.FC = () => {
-  const { publicCars, inStockCount, isCatalogLoading, favorites, setFavoritesOpen } = useApp();
+  const { publicCars, inStockCars, orderCars, compareIds, siteSettings } = useApp();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(24);
+  const ratePercent = getCreditRatePercent(siteSettings);
 
   usePageSeo({
-    title: `Каталог автомобилей — ${SITE_CONFIG.brandName}`,
-    description:
-      'Каталог автомобилей в Москве от 10 до 40 млн ₽. Открытая цена в договоре и проверка вашим независимым экспертом.',
+    title: `Каталог автомобилей — ${siteSettings.salonName}`,
+    description: `В наличии ${inStockCars.length} автомобилей. Удобный подбор по марке, цене, пробегу и кузову.`,
     canonicalPath: '/catalog',
   });
 
+  // Catalog bounds
   const bounds = useMemo(() => {
-    if (publicCars.length === 0) return { minPrice: 0, maxPrice: 50_000_000 };
     const prices = publicCars.map((c) => c.price);
+    const years = publicCars.map((c) => c.year);
+    const mileages = publicCars.map((c) => c.mileage);
     return {
-      minPrice: Math.floor(Math.min(...prices) / 500_000) * 500_000,
-      maxPrice: Math.ceil(Math.max(...prices) / 500_000) * 500_000,
+      minPrice: prices.length ? Math.floor(Math.min(...prices) / 500000) * 500000 : 0,
+      maxPrice: prices.length ? Math.ceil(Math.max(...prices) / 500000) * 500000 : 40000000,
+      minYear: years.length ? Math.min(...years) : 2020,
+      maxYear: years.length ? Math.max(...years) : 2025,
+      maxMileage: mileages.length ? Math.max(100000, Math.ceil(Math.max(...mileages) / 5000) * 5000) : 100000,
     };
   }, [publicCars]);
 
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [sortBy, setSortBy] = useState<SortOption>('with_photos');
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  // URL-synced filters
+  const q = searchParams.get('q') || '';
+  const status = searchParams.get('status') || ''; // '' | 'in_stock' | 'order'
+  const brand = searchParams.get('brand') || '';
+  const model = searchParams.get('model') || '';
+  const generation = searchParams.get('generation') || '';
+  const bodyParam = searchParams.get('body') || '';
+  const bodies = bodyParam ? bodyParam.split(',').filter(Boolean) : [];
+  const gearbox = searchParams.get('gearbox') || '';
+  const drive = searchParams.get('drive') || '';
+  const fuel = searchParams.get('fuel') || '';
+  const color = searchParams.get('color') || '';
+  const minPrice = Number(searchParams.get('minPrice')) || bounds.minPrice;
+  const maxPrice = Number(searchParams.get('maxPrice')) || bounds.maxPrice;
+  const minYear = Number(searchParams.get('minYear')) || bounds.minYear;
+  const maxYear = Number(searchParams.get('maxYear')) || bounds.maxYear;
+  const maxMileage = Number(searchParams.get('maxMileage')) || bounds.maxMileage;
+  const minPower = Number(searchParams.get('minPower')) || 0;
+  const maxPayment = Number(searchParams.get('maxPayment')) || 0;
+  const sort = searchParams.get('sort') || 'newest';
 
-  const initialBrandParam = searchParams.get('brand');
-  const [filters, setFilters] = useState<FilterState>(() => ({
-    search: searchParams.get('q') || '',
-    brands: initialBrandParam ? initialBrandParam.split(',').filter(Boolean) : [],
-    model: searchParams.get('model') || '',
-    fuel: searchParams.get('fuel') || '',
-    bodyType: searchParams.get('bodyType') || '',
-    status: searchParams.get('status') || '',
-    drive: searchParams.get('drive') || '',
-    yearMin: searchParams.get('yearMin') || '',
-    mileageMax: searchParams.get('mileageMax') || '',
-    powerMin: searchParams.get('powerMin') || '',
-    priceMin: Number(searchParams.get('priceMin')) || bounds.minPrice,
-    priceMax: Number(searchParams.get('priceMax')) || bounds.maxPrice,
-  }));
-
-  const safeFilters: FilterState = {
-    ...filters,
-    priceMin: Math.max(bounds.minPrice, filters.priceMin || bounds.minPrice),
-    priceMax: Math.min(bounds.maxPrice, filters.priceMax || bounds.maxPrice),
+  const updateParam = (patch: Record<string, string | number | null>) => {
+    const next = new URLSearchParams(searchParams);
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === null || v === '' || v === 0) next.delete(k);
+      else next.set(k, String(v));
+    }
+    setSearchParams(next, { replace: true });
+    setVisibleCount(24);
   };
 
-  const handleReset = () => {
-    setFilters({
-      search: '',
-      brands: [],
-      model: '',
-      fuel: '',
-      bodyType: '',
-      status: '',
-      drive: '',
-      yearMin: '',
-      mileageMax: '',
-      powerMin: '',
-      priceMin: bounds.minPrice,
-      priceMax: bounds.maxPrice,
-    });
-    setSearchParams({});
+  const resetAll = () => {
+    setSearchParams(new URLSearchParams(), { replace: true });
+    setVisibleCount(24);
   };
+
+  // Dependent Brand -> Model -> Generation options
+  const modelOptions = useMemo(() => {
+    if (!brand) return [];
+    const set = new Set<string>();
+    publicCars.filter((c) => c.brand === brand).forEach((c) => set.add(c.model));
+    return Array.from(set).sort();
+  }, [publicCars, brand]);
+
+  const generationOptions = useMemo(() => {
+    if (!brand || !model) return [];
+    const set = new Set<string>();
+    publicCars
+      .filter((c) => c.brand === brand && c.model === model && c.generation)
+      .forEach((c) => set.add(c.generation));
+    return Array.from(set).sort();
+  }, [publicCars, brand, model]);
+
+  const priceHistogram = useMemo(
+    () => buildHistogram(publicCars.map((c) => c.price), bounds.minPrice, bounds.maxPrice, 20),
+    [publicCars, bounds.minPrice, bounds.maxPrice]
+  );
+
+  const mileageHistogram = useMemo(
+    () => buildHistogram(publicCars.map((c) => c.mileage), 0, bounds.maxMileage, 20),
+    [publicCars, bounds.maxMileage]
+  );
 
   const filteredCars = useMemo(() => {
-    const q = safeFilters.search.trim().toLowerCase();
+    const needle = q.trim().toLowerCase();
     const list = publicCars.filter((car) => {
-      if (q) {
-        const haystack =
-          `${car.sku} ${car.brand} ${car.model} ${car.title} ${car.generation} ${car.color} ${car.trim || ''}`.toLowerCase();
-        if (!haystack.includes(q)) return false;
+      if (status === 'in_stock' && car.status !== 'in_stock' && car.status !== 'reserved') return false;
+      if (status === 'order' && car.status !== 'order') return false;
+      if (needle && !car.title.toLowerCase().includes(needle)) return false;
+      if (brand && car.brand !== brand) return false;
+      if (model && car.model !== model) return false;
+      if (generation && car.generation !== generation) return false;
+      if (bodies.length > 0 && !bodies.includes(car.bodyType)) return false;
+      if (gearbox && car.gearbox !== gearbox) return false;
+      if (drive && car.drive !== drive) return false;
+      if (fuel && car.fuel !== fuel) return false;
+      if (color && !car.color.toLowerCase().includes(color.toLowerCase())) return false;
+      if (car.price < minPrice || car.price > maxPrice) return false;
+      if (car.year < minYear || car.year > maxYear) return false;
+      if (car.mileage > maxMileage) return false;
+      if (minPower > 0 && car.power < minPower) return false;
+      if (maxPayment > 0) {
+        const down = Math.round((car.price * 20) / 100);
+        const monthly = calculateCredit({ price: car.price, downPayment: down, termMonths: 60, ratePercent }).monthly;
+        if (monthly > maxPayment) return false;
       }
-      if (safeFilters.brands.length > 0 && !safeFilters.brands.includes(car.brand)) {
-        return false;
-      }
-      if (safeFilters.model && car.model !== safeFilters.model) return false;
-      if (safeFilters.fuel && car.fuel !== safeFilters.fuel) return false;
-      if (safeFilters.bodyType && car.bodyType !== safeFilters.bodyType) return false;
-      if (safeFilters.status) {
-        if (safeFilters.status === 'in_stock') {
-          if (car.status !== 'in_stock' && car.status !== 'reserved') return false;
-        } else if (car.status !== safeFilters.status) {
-          return false;
-        }
-      }
-      if (safeFilters.drive && car.drive !== safeFilters.drive) return false;
-      if (safeFilters.yearMin && car.year < Number(safeFilters.yearMin)) return false;
-      if (safeFilters.mileageMax && car.mileage > Number(safeFilters.mileageMax)) return false;
-      if (safeFilters.powerMin && car.power < Number(safeFilters.powerMin)) return false;
-      if (car.price < safeFilters.priceMin || car.price > safeFilters.priceMax) return false;
       return true;
     });
 
-    const comparator = (a: (typeof list)[number], b: (typeof list)[number]) => {
-      const photoDiff = (hasCarPhotos(b) ? 1 : 0) - (hasCarPhotos(a) ? 1 : 0);
-      if (photoDiff !== 0) return photoDiff;
+    return [...list].sort((a, b) => {
+      switch (sort) {
+        case 'price_asc':
+          return a.price - b.price;
+        case 'price_desc':
+          return b.price - a.price;
+        case 'year_desc':
+          return b.year - a.year;
+        case 'mileage_asc':
+          return a.mileage - b.mileage;
+        case 'newest':
+        default:
+          return Date.parse(b.addedAt || '0') - Date.parse(a.addedAt || '0');
+      }
+    });
+  }, [
+    publicCars, q, status, brand, model, generation, bodies, gearbox, drive, fuel, color,
+    minPrice, maxPrice, minYear, maxYear, maxMileage, minPower, maxPayment, sort, ratePercent,
+  ]);
 
-      if (sortBy === 'price_asc') return a.price - b.price;
-      if (sortBy === 'price_desc') return b.price - a.price;
-      if (sortBy === 'year_desc') return b.year - a.year;
-      if (sortBy === 'mileage_asc') return a.mileage - b.mileage;
-      return 0;
-    };
+  // Active filter tags
+  const activeTags: Array<{ label: string; clear: () => void }> = [];
+  if (status === 'in_stock') activeTags.push({ label: 'В наличии', clear: () => updateParam({ status: null }) });
+  if (status === 'order') activeTags.push({ label: 'Под заказ', clear: () => updateParam({ status: null }) });
+  if (brand) activeTags.push({ label: brand, clear: () => updateParam({ brand: null, model: null, generation: null }) });
+  if (model) activeTags.push({ label: model, clear: () => updateParam({ model: null, generation: null }) });
+  if (generation) activeTags.push({ label: generation, clear: () => updateParam({ generation: null }) });
+  for (const b of bodies) {
+    activeTags.push({
+      label: b,
+      clear: () => updateParam({ body: bodies.filter((x) => x !== b).join(',') || null }),
+    });
+  }
+  if (gearbox) activeTags.push({ label: gearbox, clear: () => updateParam({ gearbox: null }) });
+  if (drive) activeTags.push({ label: `${drive} привод`, clear: () => updateParam({ drive: null }) });
+  if (fuel) activeTags.push({ label: fuel, clear: () => updateParam({ fuel: null }) });
+  if (color) activeTags.push({ label: color, clear: () => updateParam({ color: null }) });
+  if (minPrice > bounds.minPrice || maxPrice < bounds.maxPrice) {
+    activeTags.push({
+      label: `${formatPrice(minPrice)} – ${formatPrice(maxPrice)}`,
+      clear: () => updateParam({ minPrice: null, maxPrice: null }),
+    });
+  }
+  if (minYear > bounds.minYear || maxYear < bounds.maxYear) {
+    activeTags.push({
+      label: `${minYear}–${maxYear} г.`,
+      clear: () => updateParam({ minYear: null, maxYear: null }),
+    });
+  }
+  if (maxMileage < bounds.maxMileage) {
+    activeTags.push({
+      label: `до ${formatMileage(maxMileage)}`,
+      clear: () => updateParam({ maxMileage: null }),
+    });
+  }
+  if (minPower > 0) {
+    activeTags.push({ label: `от ${minPower} л.с.`, clear: () => updateParam({ minPower: null }) });
+  }
+  if (maxPayment > 0) {
+    activeTags.push({ label: `до ${formatPrice(maxPayment)}/мес`, clear: () => updateParam({ maxPayment: null }) });
+  }
 
-    if (sortBy === 'with_photos') {
-      return sortWithPhotosFirst(list);
-    }
-    return [...list].sort(comparator);
-  }, [publicCars, safeFilters, sortBy]);
+  const toggleBody = (b: BodyType) => {
+    const next = bodies.includes(b) ? bodies.filter((x) => x !== b) : [...bodies, b];
+    updateParam({ body: next.join(',') || null });
+  };
 
-  const activeFilterTags = useMemo(() => {
-    const tags: Array<{ key: string; label: string; clear: () => void }> = [];
-    if (safeFilters.search.trim()) {
-      tags.push({
-        key: 'search',
-        label: `Поиск: ${safeFilters.search.trim()}`,
-        clear: () => setFilters((f) => ({ ...f, search: '' })),
-      });
-    }
-    for (const b of safeFilters.brands) {
-      tags.push({
-        key: `brand-${b}`,
-        label: b,
-        clear: () =>
-          setFilters((f) => ({
-            ...f,
-            brands: f.brands.filter((item) => item !== b),
-            model: '',
-          })),
-      });
-    }
-    if (safeFilters.model) {
-      tags.push({
-        key: 'model',
-        label: safeFilters.model,
-        clear: () => setFilters((f) => ({ ...f, model: '' })),
-      });
-    }
-    if (safeFilters.fuel) {
-      tags.push({
-        key: 'fuel',
-        label: safeFilters.fuel,
-        clear: () => setFilters((f) => ({ ...f, fuel: '' })),
-      });
-    }
-    if (safeFilters.bodyType) {
-      tags.push({
-        key: 'body',
-        label: safeFilters.bodyType,
-        clear: () => setFilters((f) => ({ ...f, bodyType: '' })),
-      });
-    }
-    if (safeFilters.status) {
-      const map: Record<string, string> = {
-        in_stock: 'В наличии',
-        reserved: 'Бронь',
-        order: 'Под заказ',
-      };
-      tags.push({
-        key: 'status',
-        label: map[safeFilters.status] || safeFilters.status,
-        clear: () => setFilters((f) => ({ ...f, status: '' })),
-      });
-    }
-    if (safeFilters.drive) {
-      tags.push({
-        key: 'drive',
-        label: `${safeFilters.drive} привод`,
-        clear: () => setFilters((f) => ({ ...f, drive: '' })),
-      });
-    }
-    if (safeFilters.yearMin) {
-      tags.push({
-        key: 'year',
-        label: `от ${safeFilters.yearMin}`,
-        clear: () => setFilters((f) => ({ ...f, yearMin: '' })),
-      });
-    }
-    if (safeFilters.mileageMax) {
-      tags.push({
-        key: 'mileage',
-        label: `до ${safeFilters.mileageMax} км`,
-        clear: () => setFilters((f) => ({ ...f, mileageMax: '' })),
-      });
-    }
-    if (safeFilters.powerMin) {
-      tags.push({
-        key: 'power',
-        label: `от ${safeFilters.powerMin} л.с.`,
-        clear: () => setFilters((f) => ({ ...f, powerMin: '' })),
-      });
-    }
-    if (safeFilters.priceMin > bounds.minPrice || safeFilters.priceMax < bounds.maxPrice) {
-      tags.push({
-        key: 'price',
-        label: `${formatPrice(safeFilters.priceMin)} — ${formatPrice(safeFilters.priceMax)}`,
-        clear: () =>
-          setFilters((f) => ({
-            ...f,
-            priceMin: bounds.minPrice,
-            priceMax: bounds.maxPrice,
-          })),
-      });
-    }
-    return tags;
-  }, [safeFilters, bounds]);
-
-  const headerTitle =
-    safeFilters.status === 'in_stock' ? 'В наличии' : 'Автомобили';
+  const visibleCars = filteredCars.slice(0, visibleCount);
+  const inStockShown = filteredCars.filter((c) => c.status === 'in_stock' || c.status === 'reserved').length;
 
   return (
-    <div className="bg-[#FFFFFF] text-[#111317]">
-      {/* Шапка каталога */}
-      <section className="pt-8 pb-8 sm:pt-12 sm:pb-10 border-b border-[#E3E5E8]">
-        <div className="max-w-[1360px] mx-auto px-4 md:px-8 space-y-5 text-left">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <Breadcrumbs items={[{ label: 'Главная', to: '/' }, { label: 'Каталог' }]} />
-            {favorites.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setFavoritesOpen(true)}
-                className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#111317] underline underline-offset-4 cursor-pointer tabular-nums"
-              >
-                <Icon name="heart" size={14} filled />
-                <span>Сохранённые · {favorites.length}</span>
-              </button>
-            )}
+    <div className="bg-[#F4F2EE] text-[#0B0B0C] min-h-[70svh]">
+      {/* Page Title */}
+      <div className="max-w-[1440px] mx-auto px-6 pt-10 pb-6 space-y-2">
+        <h1 className="text-[32px] leading-[36px] font-medium">
+          В наличии {status === 'order' ? 0 : inStockShown || inStockCars.length}
+        </h1>
+        {orderCars.length > 0 && (
+          <p className="text-[14px] text-[#5C5A55]">
+            Под заказ:{' '}
+            <button
+              type="button"
+              onClick={() => updateParam({ status: status === 'order' ? null : 'order' })}
+              className="underline underline-offset-4 text-[#0B0B0C] cursor-pointer"
+            >
+              {orderCars.length}
+            </button>
+          </p>
+        )}
+      </div>
+
+      {/* Sticky Toolbar (search + Filters button + sort) */}
+      <div className="sticky top-[68px] z-20 bg-[#F4F2EE] border-y border-[rgba(11,11,12,0.14)]">
+        <div className="max-w-[1440px] mx-auto px-6 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="flex items-center gap-3 flex-1 min-w-0">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="h-11 px-4 border border-[#0B0B0C] text-[14px] font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer hover:bg-[#0B0B0C] hover:text-[#F4F2EE] transition-colors"
+            >
+              <SlidersHorizontal size={16} strokeWidth={1.5} />
+              <span>Фильтры{activeTags.length > 0 ? ` (${activeTags.length})` : ''}</span>
+            </button>
+
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => updateParam({ q: e.target.value || null })}
+              placeholder="Поиск по названию"
+              aria-label="Поиск по названию"
+              className="flex-1 min-w-0 h-11 px-3 bg-transparent border border-[rgba(11,11,12,0.2)] text-[14px] outline-none focus:border-[#0B0B0C]"
+            />
           </div>
 
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-            <div className="space-y-1.5">
-              <div className="flex items-baseline gap-3">
-                <h1 className="font-display font-extrabold text-[34px] sm:text-[48px] leading-[0.98] tracking-[-0.02em]">
-                  {headerTitle}
-                </h1>
-                <span className="font-display font-medium text-[20px] sm:text-[26px] text-[#5A5F66] tabular-nums">
-                  {filteredCars.length}
-                </span>
-              </div>
-              <p className="text-[14px] text-[#5A5F66] tabular-nums">
-                В салоне сейчас {inStockCount}{'\u00A0'}авто · одна цена в договоре и проверка вашим экспертом
-              </p>
+          <select
+            value={sort}
+            onChange={(e) => updateParam({ sort: e.target.value })}
+            aria-label="Сортировка"
+            className="h-11 px-3 bg-[#F4F2EE] border border-[rgba(11,11,12,0.2)] text-[14px] outline-none focus:border-[#0B0B0C] cursor-pointer"
+          >
+            <option value="newest">Сначала новые</option>
+            <option value="price_asc">Цена ↑</option>
+            <option value="price_desc">Цена ↓</option>
+            <option value="year_desc">Год новее</option>
+            <option value="mileage_asc">Меньше пробег</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Active filter tags */}
+      {activeTags.length > 0 && (
+        <div className="max-w-[1440px] mx-auto px-6 pt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px]">
+          {activeTags.map((tag) => (
+            <button
+              key={tag.label}
+              type="button"
+              onClick={tag.clear}
+              className="underline underline-offset-4 hover:opacity-65 cursor-pointer inline-flex items-center gap-1"
+            >
+              <span>{tag.label}</span>
+              <X size={13} strokeWidth={1.5} />
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={resetAll}
+            className="text-[#5C5A55] hover:text-[#0B0B0C] cursor-pointer"
+          >
+            Сбросить
+          </button>
+        </div>
+      )}
+
+      {/* Results Grid */}
+      <div className="max-w-[1440px] mx-auto px-6 py-8 pb-24">
+        {visibleCars.length === 0 ? (
+          <div className="max-w-[560px] py-12 space-y-6">
+            <h2 className="text-[26px] leading-[32px] font-medium">
+              По вашим параметрам ничего нет
+            </h2>
+            <p className="text-[14px] text-[#5C5A55]">
+              Оставьте запрос на подбор с выбранными фильтрами или сбросьте ограничения.
+            </p>
+            <LeadForm
+              source="catalog_empty"
+              defaultInterest={`Подбор: ${activeTags.map((t) => t.label).join(', ') || q || 'любой автомобиль'}`}
+              submitLabel="Оставить запрос на подбор"
+              idPrefix="empty"
+            />
+            <button
+              type="button"
+              onClick={resetAll}
+              className="text-[14px] underline underline-offset-4 cursor-pointer"
+            >
+              Сбросить фильтры
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-10">
+              {visibleCars.map((car) => (
+                <CarCard key={car.id} car={car} variant="catalog" />
+              ))}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(Object.keys(SORT_LABELS) as SortOption[]).map((key) => {
-                  const active = sortBy === key;
-                  return (
+            {filteredCars.length > visibleCount && (
+              <div className="pt-12 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount((n) => n + 24)}
+                  className="h-14 px-10 border border-[#0B0B0C] text-[15px] font-medium hover:bg-[#0B0B0C] hover:text-[#F4F2EE] transition-colors cursor-pointer"
+                >
+                  Показать ещё 24
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* Sticky Compare Bar */}
+      {compareIds.length > 0 && (
+        <div
+          className="fixed bottom-0 inset-x-0 z-30 bg-[#0B0B0C] text-[#F4F2EE] border-t border-[rgba(244,242,238,0.16)]"
+          style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+        >
+          <div className="max-w-[1440px] mx-auto px-6 h-14 flex items-center justify-between gap-4">
+            <span className="text-[14px] tabular-nums">
+              Сравнение: {compareIds.length} из 3
+            </span>
+            <Link
+              to="/compare"
+              className="text-[14px] font-medium underline underline-offset-4 whitespace-nowrap"
+            >
+              Сравнить ({compareIds.length}) →
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {/* Full-Screen Filters Drawer */}
+      {drawerOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Фильтры каталога"
+          className="fixed inset-0 z-50 bg-[#F4F2EE] text-[#0B0B0C] flex flex-col"
+          style={{ paddingTop: 'env(safe-area-inset-top)' }}
+        >
+          <div className="px-6 py-4 border-b border-[rgba(11,11,12,0.14)] flex items-center justify-between">
+            <h2 className="text-[20px] font-medium">Фильтры</h2>
+            <div className="flex items-center gap-6">
+              <button
+                type="button"
+                onClick={resetAll}
+                className="text-[14px] text-[#5C5A55] hover:text-[#0B0B0C] cursor-pointer"
+              >
+                Сбросить
+              </button>
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(false)}
+                aria-label="Закрыть фильтры"
+                className="w-10 h-10 inline-flex items-center justify-center cursor-pointer"
+              >
+                <X size={20} strokeWidth={1.5} />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto px-6 py-6">
+            <div className="max-w-[760px] mx-auto space-y-8">
+              {/* Status */}
+              <div className="space-y-3">
+                <p className="caption-label text-[#5C5A55]">Статус</p>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { value: '', label: 'Все' },
+                    { value: 'in_stock', label: 'В наличии' },
+                    { value: 'order', label: 'Под заказ' },
+                  ].map((opt) => (
                     <button
-                      key={key}
+                      key={opt.value}
                       type="button"
-                      onClick={() => {
-                        setSortBy(key);
-                        trackEvent('filter_used', { filter: 'sort', value: key });
-                      }}
-                      className={`h-10 px-3.5 rounded-[2px] border text-[13px] cursor-pointer transition-colors whitespace-nowrap ${
-                        active
-                          ? 'bg-[#0A0A0B] text-[#FFFFFF] border-[#0A0A0B]'
-                          : 'bg-[#FFFFFF] text-[#111317] border-[#E3E5E8] hover:border-[#111317]'
+                      onClick={() => updateParam({ status: opt.value || null })}
+                      className={`h-10 px-4 border text-[14px] cursor-pointer ${
+                        status === opt.value
+                          ? 'bg-[#0B0B0C] text-[#F4F2EE] border-[#0B0B0C]'
+                          : 'border-[rgba(11,11,12,0.2)]'
                       }`}
                     >
-                      {SORT_LABELS[key]}
+                      {opt.label}
                     </button>
-                  );
-                })}
+                  ))}
+                </div>
               </div>
 
-              <div className="hidden sm:flex items-center gap-1 pl-2 border-l border-[#E3E5E8]">
-                <button
-                  type="button"
-                  aria-label="Сетка"
-                  aria-pressed={viewMode === 'grid'}
-                  onClick={() => setViewMode('grid')}
-                  className={`w-10 h-10 rounded-[2px] border inline-flex items-center justify-center cursor-pointer transition-colors ${
-                    viewMode === 'grid'
-                      ? 'bg-[#0A0A0B] text-[#FFFFFF] border-[#0A0A0B]'
-                      : 'bg-[#FFFFFF] text-[#111317] border-[#E3E5E8] hover:border-[#111317]'
-                  }`}
-                >
-                  <Icon name="grid" size={16} />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Список"
-                  aria-pressed={viewMode === 'list'}
-                  onClick={() => setViewMode('list')}
-                  className={`w-10 h-10 rounded-[2px] border inline-flex items-center justify-center cursor-pointer transition-colors ${
-                    viewMode === 'list'
-                      ? 'bg-[#0A0A0B] text-[#FFFFFF] border-[#0A0A0B]'
-                      : 'bg-[#FFFFFF] text-[#111317] border-[#E3E5E8] hover:border-[#111317]'
-                  }`}
-                >
-                  <Icon name="list" size={16} />
-                </button>
-              </div>
-            </div>
-          </div>
+              {/* Brand -> Model -> Generation */}
+              <div className="space-y-4">
+                <p className="caption-label text-[#5C5A55]">Марка</p>
+                <BrandLogoStrip
+                  cars={publicCars}
+                  activeBrand={brand}
+                  onSelectBrand={(b) =>
+                    updateParam({ brand: b === brand ? null : b, model: null, generation: null })
+                  }
+                />
 
-          {activeFilterTags.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              {activeFilterTags.map((tag) => (
-                <Chip key={tag.key} active onClick={tag.clear} className="min-h-[36px] text-[13px]">
-                  <span>{tag.label}</span>
-                  <Icon name="close" size={14} />
-                </Chip>
-              ))}
-              <button
-                type="button"
-                onClick={handleReset}
-                className="min-h-[36px] px-3 text-[13px] text-[#111317] hover:text-[#5A5F66] underline underline-offset-4 cursor-pointer"
-              >
-                Сбросить все
-              </button>
-            </div>
-          )}
-        </div>
-      </section>
+                {modelOptions.length > 0 && (
+                  <div className="space-y-2 pt-2">
+                    <p className="text-[12px] text-[#5C5A55]">Модель</p>
+                    <div className="flex flex-wrap gap-2">
+                      {modelOptions.map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => updateParam({ model: m === model ? null : m, generation: null })}
+                          className={`h-9 px-3 border text-[13px] cursor-pointer ${
+                            model === m
+                              ? 'bg-[#0B0B0C] text-[#F4F2EE] border-[#0B0B0C]'
+                              : 'border-[rgba(11,11,12,0.2)]'
+                          }`}
+                        >
+                          {m}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
-      {/* Редакционная сетка: фильтры слева, бесрамочные карточки D справа */}
-      <section className="py-10 sm:py-14 min-h-[420px]">
-        <div className="max-w-[1360px] mx-auto px-4 md:px-8 space-y-12 text-left">
-          <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-10 items-start">
-            <aside className="hidden lg:block sticky top-20 border border-[#E3E5E8] bg-[#FFFFFF] p-5 rounded-none">
-              <div className="flex items-center justify-between gap-2 pb-4 mb-4 border-b border-[#E3E5E8]">
-                <span className="inline-flex items-center gap-2 font-display font-bold text-[14px]">
-                  <Icon name="filter" size={16} />
-                  <span>Фильтры</span>
-                </span>
-                {activeFilterTags.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleReset}
-                    className="text-[12px] text-[#5A5F66] hover:text-[#111317] underline underline-offset-4 cursor-pointer"
-                  >
-                    Сбросить
-                  </button>
+                {generationOptions.length > 0 && (
+                  <div className="space-y-2 pt-2">
+                    <p className="text-[12px] text-[#5C5A55]">Поколение</p>
+                    <div className="flex flex-wrap gap-2">
+                      {generationOptions.map((g) => (
+                        <button
+                          key={g}
+                          type="button"
+                          onClick={() => updateParam({ generation: g === generation ? null : g })}
+                          className={`h-9 px-3 border text-[13px] cursor-pointer ${
+                            generation === g
+                              ? 'bg-[#0B0B0C] text-[#F4F2EE] border-[#0B0B0C]'
+                              : 'border-[rgba(11,11,12,0.2)]'
+                          }`}
+                        >
+                          {g}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 )}
               </div>
 
-              <CarFilters
-                cars={publicCars}
-                filters={safeFilters}
-                bounds={bounds}
-                onChange={setFilters}
-                onReset={handleReset}
-                hideBottomActions
-              />
-            </aside>
-
-            <div className="min-w-0 space-y-12">
-              {isCatalogLoading ? (
-                <CatalogSkeletonGrid />
-              ) : filteredCars.length === 0 ? (
-                <div className="border border-[#E3E5E8] bg-[#FFFFFF] p-6 sm:p-8 max-w-2xl space-y-6 rounded-none">
-                  <div className="space-y-2">
-                    <h2 className="font-display font-extrabold text-[28px] sm:text-[34px] leading-tight">
-                      По этим параметрам машин сейчас нет
-                    </h2>
-                    <p className="text-[15px] text-[#5A5F66]">
-                      Сбросьте фильтры или оставьте заявку — сообщим в WhatsApp или Telegram при новом поступлении.
-                    </p>
-                  </div>
-                  <div>
-                    <Button variant="secondary" onClick={handleReset}>
-                      Сбросить фильтры
-                    </Button>
-                  </div>
-                  <div className="pt-4 border-t border-[#E3E5E8]">
-                    <LeadForm
-                      type="request"
-                      defaultInterest="Запрос из пустого каталога"
-                      submitLabel="Отправить запрос на подбор"
-                      showWishField
-                      showBudgetField
-                      showNotifyChannels
-                    />
-                  </div>
+              {/* Price Slider + Histogram */}
+              <div className="space-y-2">
+                <div className="flex justify-between text-[14px] tabular-nums">
+                  <span className="caption-label text-[#5C5A55]">Цена</span>
+                  <span>
+                    {formatPrice(minPrice)} — {formatPrice(maxPrice)}
+                  </span>
                 </div>
-              ) : viewMode === 'list' ? (
-                <div className="space-y-10">
-                  {filteredCars.map((car, index) => (
-                    <CarCard
-                      key={car.id}
-                      car={car}
-                      eager={index < 3}
-                      variant="list"
-                      surface="light"
-                    />
+                <DualRangeSlider
+                  label="Цена"
+                  min={bounds.minPrice}
+                  max={bounds.maxPrice}
+                  step={500000}
+                  valueMin={minPrice}
+                  valueMax={maxPrice}
+                  histogram={priceHistogram}
+                  onChange={(lo, hi) =>
+                    updateParam({
+                      minPrice: lo > bounds.minPrice ? lo : null,
+                      maxPrice: hi < bounds.maxPrice ? hi : null,
+                    })
+                  }
+                />
+              </div>
+
+              {/* Year from-to */}
+              <div className="grid grid-cols-2 gap-4">
+                <label className="space-y-1">
+                  <span className="caption-label text-[#5C5A55]">Год от</span>
+                  <input
+                    type="number"
+                    min={bounds.minYear}
+                    max={maxYear}
+                    value={minYear}
+                    onChange={(e) => updateParam({ minYear: Number(e.target.value) || null })}
+                    className="w-full h-11 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[14px] tabular-nums"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="caption-label text-[#5C5A55]">Год до</span>
+                  <input
+                    type="number"
+                    min={minYear}
+                    max={bounds.maxYear}
+                    value={maxYear}
+                    onChange={(e) => updateParam({ maxYear: Number(e.target.value) || null })}
+                    className="w-full h-11 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[14px] tabular-nums"
+                  />
+                </label>
+              </div>
+
+              {/* Mileage Slider + Histogram + Quick steps */}
+              <div className="space-y-3">
+                <div className="flex justify-between text-[14px] tabular-nums">
+                  <span className="caption-label text-[#5C5A55]">Пробег</span>
+                  <span>до {formatMileage(maxMileage)}</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {[10000, 50000, 100000].map((val) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => updateParam({ maxMileage: val })}
+                      className={`h-9 px-3 border text-[13px] tabular-nums cursor-pointer ${
+                        maxMileage === val
+                          ? 'bg-[#0B0B0C] text-[#F4F2EE] border-[#0B0B0C]'
+                          : 'border-[rgba(11,11,12,0.2)]'
+                      }`}
+                    >
+                      до {val.toLocaleString('ru-RU')} км
+                    </button>
                   ))}
                 </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-8 gap-y-10">
-                  {filteredCars.map((car, index) => (
-                    <CarCard
-                      key={car.id}
-                      car={car}
-                      eager={index < 3}
-                      surface="light"
-                    />
+                <DualRangeSlider
+                  label="Пробег"
+                  min={0}
+                  max={bounds.maxMileage}
+                  step={5000}
+                  valueMin={0}
+                  valueMax={maxMileage}
+                  histogram={mileageHistogram}
+                  onChange={(_, hi) => updateParam({ maxMileage: hi < bounds.maxMileage ? hi : null })}
+                />
+              </div>
+
+              {/* Min power */}
+              <label className="block space-y-2 max-w-[240px]">
+                <span className="caption-label text-[#5C5A55]">Мощность от, л.с.</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={50}
+                  value={minPower || ''}
+                  placeholder="Любая"
+                  onChange={(e) => updateParam({ minPower: Number(e.target.value) || null })}
+                  className="w-full h-11 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[14px] tabular-nums"
+                />
+              </label>
+
+              {/* Body (multi) */}
+              <div className="space-y-3">
+                <p className="caption-label text-[#5C5A55]">Кузов</p>
+                <div className="flex flex-wrap gap-2">
+                  {BODY_OPTIONS.map((b) => (
+                    <button
+                      key={b}
+                      type="button"
+                      onClick={() => toggleBody(b)}
+                      className={`h-10 px-4 border text-[14px] cursor-pointer ${
+                        bodies.includes(b)
+                          ? 'bg-[#0B0B0C] text-[#F4F2EE] border-[#0B0B0C]'
+                          : 'border-[rgba(11,11,12,0.2)]'
+                      }`}
+                    >
+                      {b}
+                    </button>
                   ))}
                 </div>
-              )}
+              </div>
 
-              <ManagerBlock surface="light" />
+              {/* Gearbox / Drive / Fuel */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                <div className="space-y-2">
+                  <p className="caption-label text-[#5C5A55]">Коробка</p>
+                  <select
+                    value={gearbox}
+                    onChange={(e) => updateParam({ gearbox: e.target.value || null })}
+                    className="w-full h-11 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[14px]"
+                  >
+                    <option value="">Любая</option>
+                    {GEARBOX_OPTIONS.map((g) => <option key={g} value={g}>{g}</option>)}
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <p className="caption-label text-[#5C5A55]">Привод</p>
+                  <select
+                    value={drive}
+                    onChange={(e) => updateParam({ drive: e.target.value || null })}
+                    className="w-full h-11 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[14px]"
+                  >
+                    <option value="">Любой</option>
+                    {DRIVE_OPTIONS.map((d) => <option key={d} value={d}>{d}</option>)}
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <p className="caption-label text-[#5C5A55]">Топливо</p>
+                  <select
+                    value={fuel}
+                    onChange={(e) => updateParam({ fuel: e.target.value || null })}
+                    className="w-full h-11 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[14px]"
+                  >
+                    <option value="">Любое</option>
+                    {FUEL_OPTIONS.map((f) => <option key={f} value={f}>{f}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              {/* Color swatches */}
+              <div className="space-y-3">
+                <p className="caption-label text-[#5C5A55]">Цвет</p>
+                <div className="flex flex-wrap gap-3">
+                  {COLOR_SWATCHES.map((sw) => {
+                    const active = color === sw.name;
+                    return (
+                      <button
+                        key={sw.name}
+                        type="button"
+                        onClick={() => updateParam({ color: active ? null : sw.name })}
+                        className={`inline-flex items-center gap-2 h-10 px-3 border text-[13px] cursor-pointer ${
+                          active ? 'border-[#0B0B0C] font-medium' : 'border-[rgba(11,11,12,0.18)]'
+                        }`}
+                      >
+                        <span
+                          className="w-4 h-4 border border-[rgba(11,11,12,0.2)]"
+                          style={{ backgroundColor: sw.hex }}
+                        />
+                        <span>{sw.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
 
-      {/* Плавающая pill-кнопка «Фильтры» на мобильном экране только в каталоге */}
-      <div className="lg:hidden fixed bottom-5 right-4 z-30 pb-[env(safe-area-inset-bottom)]">
-        <button
-          type="button"
-          onClick={() => setFiltersOpen(true)}
-          className="h-12 px-5 rounded-full bg-[#0A0A0B] text-[#FFFFFF] font-display text-[12px] font-bold uppercase tracking-[0.06em] inline-flex items-center gap-2 cursor-pointer"
-        >
-          <Icon name="filter" size={16} />
-          <span>
-            Фильтры{activeFilterTags.length > 0 ? ` (${activeFilterTags.length})` : ''}
-          </span>
-        </button>
-      </div>
-
-      {/* Мобильная шторка фильтров с кнопкой «Показать M авто» */}
-      <Sheet
-        open={filtersOpen}
-        onClose={() => setFiltersOpen(false)}
-        title="Фильтры"
-        subtitle={`Найдено: ${filteredCars.length}\u00A0авто`}
-        footer={
-          <div className="flex items-center gap-3">
-            <Button variant="secondary" onClick={handleReset} className="shrink-0">
+          {/* Sticky Drawer Footer */}
+          <div
+            className="px-6 py-4 border-t border-[rgba(11,11,12,0.14)] bg-[#F4F2EE] flex items-center justify-between gap-4"
+            style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}
+          >
+            <button
+              type="button"
+              onClick={resetAll}
+              className="text-[14px] text-[#5C5A55] underline underline-offset-4 cursor-pointer"
+            >
               Сбросить
-            </Button>
-            <Button variant="primary" fullWidth onClick={() => setFiltersOpen(false)}>
-              Показать {filteredCars.length}{'\u00A0'}авто
-            </Button>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(false)}
+              className="h-14 px-8 bg-[#0B0B0C] text-[#F4F2EE] text-[15px] font-semibold cursor-pointer"
+            >
+              Показать {filteredCars.length} предложений
+            </button>
           </div>
-        }
-      >
-        <CarFilters
-          cars={publicCars}
-          filters={safeFilters}
-          bounds={bounds}
-          onChange={setFilters}
-          onReset={handleReset}
-          hideBottomActions
-        />
-      </Sheet>
+        </div>
+      )}
     </div>
   );
 };

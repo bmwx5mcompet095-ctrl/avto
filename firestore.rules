@@ -37,47 +37,70 @@ service cloud.firestore {
     function isValidVehicle(data) {
       return data.keys().hasAll([
         'id', 'brand', 'model', 'title', 'year', 'price', 'mileage',
-        'status', 'bodyType', 'transmission', 'drive', 'fuel', 'powerHp',
-        'color', 'vinMasked', 'photos'
+        'status', 'bodyType', 'gearbox', 'drive', 'fuel', 'power',
+        'color', 'photos'
       ])
       && data.id is string && data.id.size() >= 2 && data.id.size() <= 128
       && data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 64
       && data.model is string && data.model.size() >= 1 && data.model.size() <= 80
       && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
       && data.year is number && data.year >= 1990 && data.year <= 2030
-      && data.price is number && data.price >= 0
-      && data.mileage is number && data.mileage >= 0
-      && data.status in ['В наличии', 'Под заказ', 'Продан', 'Скрыт']
+      && data.price is number && data.price >= 0 && data.price <= 1000000000
+      && data.mileage is number && data.mileage >= 0 && data.mileage <= 2000000
+      && data.status in ['in_stock', 'reserved', 'order', 'sold', 'hidden']
       && data.bodyType is string && data.bodyType.size() <= 40
-      && data.transmission is string && data.transmission.size() <= 40
+      && data.gearbox is string && data.gearbox.size() <= 40
       && data.drive is string && data.drive.size() <= 40
       && data.fuel is string && data.fuel.size() <= 40
-      && data.powerHp is number && data.powerHp >= 0
+      && data.power is number && data.power >= 0 && data.power <= 5000
       && data.color is string && data.color.size() <= 80
-      && data.vinMasked is string && data.vinMasked.size() <= 32
-      && data.photos is list && data.photos.size() <= 12;
+      && data.photos is list && data.photos.size() <= 20;
     }
 
     function isValidLead(data) {
-      return data.keys().hasAll(['name', 'phone', 'interest', 'source', 'status', 'createdAt'])
-      && data.keys().hasOnly(['name', 'phone', 'interest', 'carName', 'source', 'status', 'createdAt', 'createdAtLabel'])
+      return data.keys().hasAll(['type', 'name', 'phone', 'interest', 'source', 'status', 'createdAt'])
+      && data.keys().hasOnly([
+        'type', 'name', 'phone', 'interest', 'carId', 'carName',
+        'date', 'time', 'source', 'status', 'photoUrls', 'createdAt', 'createdAtLabel'
+      ])
+      && data.type in ['testdrive', 'view', 'credit', 'tradein', 'request']
       && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
       && data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 32
-      && data.interest is string && data.interest.size() >= 1 && data.interest.size() <= 300
+      && data.interest is string && data.interest.size() >= 1 && data.interest.size() <= 500
+      && (!('carId' in data) || (data.carId is string && data.carId.size() <= 128))
       && (!('carName' in data) || (data.carName is string && data.carName.size() <= 160))
+      && (!('date' in data) || (data.date is string && data.date.size() <= 20))
+      && (!('time' in data) || (data.time is string && data.time.size() <= 40))
       && (!('createdAtLabel' in data) || (data.createdAtLabel is string && data.createdAtLabel.size() <= 40))
+      && (!('photoUrls' in data) || (data.photoUrls is list && data.photoUrls.size() <= 5))
       && data.source is string && data.source.size() >= 1 && data.source.size() <= 80
       && data.status in ['Новая', 'В работе', 'Закрыта'];
     }
 
+    function isValidBlockedSlot(data) {
+      return data.keys().hasAll(['id', 'date', 'start', 'end'])
+      && data.keys().hasOnly(['id', 'date', 'start', 'end', 'reason'])
+      && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+      && data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+      && data.start is string && data.start.matches('^\\d{2}:\\d{2}$')
+      && data.end is string && data.end.matches('^\\d{2}:\\d{2}$')
+      && (!('reason' in data) || (data.reason is string && data.reason.size() <= 120));
+    }
+
     function isValidSettings(data) {
-      return data.keys().hasAll(['phoneDisplay', 'address', 'hours', 'telegramUsername', 'heroTitle', 'heroSubtitle'])
+      return data.keys().hasAll(['salonName', 'phoneDisplay', 'address', 'hours', 'telegramUsername', 'heroTitle'])
+      && data.salonName is string && data.salonName.size() <= 80
       && data.phoneDisplay is string && data.phoneDisplay.size() <= 40
       && data.address is string && data.address.size() <= 160
       && data.hours is string && data.hours.size() <= 100
       && data.telegramUsername is string && data.telegramUsername.size() <= 64
-      && data.heroTitle is string && data.heroTitle.size() <= 160
-      && data.heroSubtitle is string && data.heroSubtitle.size() <= 120;
+      && data.heroTitle is string && data.heroTitle.size() <= 160;
+    }
+
+    function isValidSchedule(data) {
+      return data.keys().hasAll(['days'])
+      && data.keys().hasOnly(['days'])
+      && data.days is list && data.days.size() == 7;
     }
 
     // Connection check document
@@ -94,8 +117,8 @@ service cloud.firestore {
 
     // Vehicles catalog
     match /vehicles/{vehicleId} {
-      allow get: if isValidId(vehicleId) && (isAdmin() || existing().status != 'Скрыт');
-      allow list: if isAdmin() || existing().status in ['В наличии', 'Под заказ', 'Продан'];
+      allow get: if isValidId(vehicleId) && (isAdmin() || existing().status != 'hidden');
+      allow list: if isAdmin() || existing().status in ['in_stock', 'reserved', 'order', 'sold'];
       allow create: if isAdmin() && isValidId(vehicleId) && isValidVehicle(incoming());
       allow update: if isAdmin() && isValidId(vehicleId) && isValidVehicle(incoming());
       allow delete: if isAdmin() && isValidId(vehicleId);
@@ -117,11 +140,25 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(leadId);
     }
 
+    // Busy time slots (non-PII, public read so booking slider skips them)
+    match /blockedSlots/{slotId} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidId(slotId) && isValidBlockedSlot(incoming());
+      allow delete: if isAdmin() && isValidId(slotId);
+    }
+
     // Dealership public site settings
     match /settings/{settingId} {
       allow get: if isValidId(settingId) && settingId == 'site';
       allow list, delete: if false;
       allow create, update: if isAdmin() && isValidId(settingId) && settingId == 'site' && isValidSettings(incoming());
+    }
+
+    // Weekly work schedule
+    match /schedule/{scheduleId} {
+      allow get: if isValidId(scheduleId) && scheduleId == 'work';
+      allow list, delete: if false;
+      allow create, update: if isAdmin() && isValidId(scheduleId) && scheduleId == 'work' && isValidSchedule(incoming());
     }
   }
 }

@@ -1,67 +1,41 @@
 import React from 'react';
-import { Breadcrumbs } from '../components/Breadcrumbs';
 import { LeadForm } from '../components/LeadForm';
 import { LocationMapBlock } from '../components/LocationMapBlock';
-import { ManagerBlock } from '../components/ManagerBlock';
-import { SITE_CONFIG, getLegalRequisitesLines } from '../data/config';
+import { useApp } from '../context/AppContext';
 import { usePageSeo } from '../utils/seo';
 
 export const ContactsPage: React.FC = () => {
+  const { siteSettings } = useApp();
+
   usePageSeo({
-    title: `Контакты — ${SITE_CONFIG.brandName}`,
-    description: `${SITE_CONFIG.address}, график работы ${SITE_CONFIG.workHours}, телефон ${SITE_CONFIG.phone}.`,
-    canonicalPath: '/kontakty',
+    title: `Контакты — ${siteSettings.salonName}`,
+    description: `${siteSettings.address}. ${siteSettings.hours}. ${siteSettings.phoneDisplay}.`,
+    canonicalPath: '/contacts',
   });
 
-  const legalLines = getLegalRequisitesLines();
-
   return (
-    <div className="bg-[#FFFFFF] text-[#111317]">
-      <section className="bg-[#0A0A0B] text-[#FFFFFF] py-12 sm:py-16 border-b border-[#2A2D33]">
-        <div className="max-w-[1360px] mx-auto px-4 md:px-8 space-y-6 text-left">
-          <Breadcrumbs
-            surface="dark"
-            items={[{ label: 'Главная', to: '/' }, { label: 'Контакты' }]}
+    <div className="bg-[#F4F2EE] text-[#0B0B0C] py-12 lg:py-20">
+      <div className="max-w-[1440px] mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16">
+        <div className="lg:col-span-5 space-y-8">
+          <h1 className="text-[32px] leading-[36px] font-medium">Контакты</h1>
+          <LocationMapBlock />
+          <p className="text-[14px] text-[#5C5A55]">
+            Email:{' '}
+            <a href={`mailto:${siteSettings.email}`} className="text-[#0B0B0C] underline underline-offset-4">
+              {siteSettings.email}
+            </a>
+          </p>
+        </div>
+
+        <div className="lg:col-span-7 space-y-4">
+          <h2 className="text-[20px] font-medium">Написать нам</h2>
+          <LeadForm
+            source="contacts_page"
+            defaultInterest="Обращение со страницы контактов"
+            idPrefix="contacts"
           />
-          <h1 className="font-display font-extrabold text-[34px] sm:text-[56px] leading-[1.02] tracking-[-0.02em]">
-            Контакты
-          </h1>
-          <ManagerBlock surface="dark" />
         </div>
-      </section>
-
-      <section className="py-14 sm:py-20 border-b border-[#E3E5E8]">
-        <div className="max-w-[1360px] mx-auto px-4 md:px-8 space-y-8 text-left">
-          <LocationMapBlock surface="light" showPhone={false} />
-
-          {legalLines.length > 0 && (
-            <div className="border-t border-[#E3E5E8] pt-5 space-y-1">
-              <p className="text-[12px] uppercase tracking-[0.08em] text-[#5A5F66]">Реквизиты</p>
-              <p className="text-[14px] tabular-nums">{legalLines.join(' · ')}</p>
-            </div>
-          )}
-        </div>
-      </section>
-
-      <section className="py-14 sm:py-20">
-        <div className="max-w-[1360px] mx-auto px-4 md:px-8 text-left">
-          <div className="max-w-3xl space-y-5">
-            <h2 className="font-display font-extrabold text-[28px] sm:text-[34px] leading-tight tracking-[-0.02em]">
-              Обратная связь
-            </h2>
-            <div className="border-t-2 border-[#0A0A0B] pt-6">
-              <LeadForm
-                type="request"
-                defaultInterest="Запрос со страницы контактов"
-                submitLabel="Отправить запрос"
-                showWishField
-                wishLabel="Вопрос"
-                wishPlaceholder="Например: уточнить документы или время осмотра"
-              />
-            </div>
-          </div>
-        </div>
-      </section>
+      </div>
     </div>
   );
 };

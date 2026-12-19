@@ -1,17 +1,32 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 
-const COOKIE_STORAGE_KEY = 'prestige_cookie_consent_v1';
+const COOKIE_STORAGE_KEY = 'prestige_cookie_consent_v2';
 
 export const CookieNotice: React.FC = () => {
-  const [visible, setVisible] = useState<boolean>(() => {
+  const [accepted, setAccepted] = useState<boolean>(() => {
     try {
-      return window.localStorage.getItem(COOKIE_STORAGE_KEY) !== '1';
+      return window.localStorage.getItem(COOKIE_STORAGE_KEY) === '1';
     } catch {
-      return true;
+      return false;
     }
   });
+  const [scrolledPastHero, setScrolledPastHero] = useState(false);
 
-  if (!visible) return null;
+  useEffect(() => {
+    if (accepted) return;
+    const onScroll = () => {
+      const threshold = Math.max(window.innerHeight * 0.85, 480);
+      if (window.scrollY > threshold) {
+        setScrolledPastHero(true);
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [accepted]);
+
+  if (accepted || !scrolledPastHero) return null;
 
   const accept = () => {
     try {
@@ -19,23 +34,26 @@ export const CookieNotice: React.FC = () => {
     } catch {
       // Ignore storage errors
     }
-    setVisible(false);
+    setAccepted(true);
   };
 
   return (
     <div
       role="region"
       aria-label="Уведомление о cookie"
-      className="bg-[#0A0A0B] text-[#9AA0A6] border-b border-[#1E2126]"
+      className="fixed bottom-0 inset-x-0 z-30 bg-[#0B0B0C] text-[#F4F2EE] h-[40px] border-t border-[rgba(244,242,238,0.16)]"
     >
-      <div className="max-w-[1360px] mx-auto px-4 md:px-8 min-h-[38px] py-1.5 flex items-center justify-between gap-4">
-        <p className="text-[12px] leading-tight">
-          Используем cookie для работы сайта и сохранения избранного.
+      <div className="max-w-[1440px] mx-auto px-6 h-full flex items-center justify-between gap-4">
+        <p className="text-[12px] leading-none truncate">
+          Используем cookie.{' '}
+          <Link to="/privacy" className="underline underline-offset-2 text-[#B9B6AF] hover:text-[#F4F2EE]">
+            Подробнее
+          </Link>
         </p>
         <button
           type="button"
           onClick={accept}
-          className="text-[12px] font-medium text-[#FFFFFF] underline underline-offset-4 hover:text-[#9AA0A6] whitespace-nowrap shrink-0 cursor-pointer"
+          className="text-[12px] font-medium text-[#F4F2EE] underline underline-offset-2 whitespace-nowrap shrink-0 cursor-pointer"
         >
           Понятно
         </button>

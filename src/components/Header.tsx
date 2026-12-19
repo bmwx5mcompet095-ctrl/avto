@@ -1,38 +1,26 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { SITE_CONFIG } from '../data/config';
 import { trackEvent } from '../utils/analytics';
-import { buildCarWhatsAppText, buildWhatsAppUrl } from '../utils/format';
 import { BrandLogo } from './BrandLogo';
-import { Icon } from './Icon';
 
-const DESKTOP_NAV_LINKS = [
+const MENU_ITEMS = [
   { label: 'Каталог', to: '/catalog' },
-  { label: 'Правила', to: '/pravila' },
-  { label: 'Экспертиза', to: '/ekspertiza' },
-  { label: 'О салоне', to: '/o-salone' },
-  { label: 'Контакты', to: '/kontakty' },
-];
-
-const MOBILE_NAV_LINKS = [
-  { label: 'Автомобили', to: '/catalog' },
-  { label: 'Правила сделки', to: '/pravila' },
-  { label: 'Независимая экспертиза', to: '/ekspertiza' },
-  { label: 'Кредит', to: '/kredit' },
-  { label: 'Под заказ', to: '/pod-zakaz' },
-  { label: 'Трейд-ин и комиссия', to: '/trade-in' },
-  { label: 'О салоне', to: '/o-salone' },
-  { label: 'Контакты', to: '/kontakty' },
+  { label: 'Трейд-ин и кредит', to: '/finance' },
+  { label: 'О салоне', to: '/about' },
+  { label: 'Контакты', to: '/contacts' },
 ];
 
 export const Header: React.FC = () => {
-  const { favorites, setFavoritesOpen, siteSettings, heroHeaderTone } = useApp();
+  const { siteSettings, favorites, compareIds } = useApp();
   const [menuOpen, setMenuOpen] = useState(false);
   const { pathname } = useLocation();
+  const isHome = pathname === '/';
 
-  const isHomeHeroOverlay = pathname === '/';
-  const isHeroDark = isHomeHeroOverlay && heroHeaderTone === 'dark';
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -43,75 +31,33 @@ export const Header: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [menuOpen]);
 
-  const whatsappHref = buildWhatsAppUrl(
-    siteSettings.whatsappNumber,
-    buildCarWhatsAppText({})
-  );
-
   return (
     <>
       <header
-        className={
-          isHomeHeroOverlay
-            ? 'absolute top-0 inset-x-0 z-40 bg-transparent'
-            : 'sticky top-0 z-40 bg-[#FFFFFF] text-[#111317] border-b border-[#E3E5E8]'
-        }
+        className={`w-full z-40 ${
+          isHome
+            ? 'absolute top-0 inset-x-0 bg-transparent'
+            : 'sticky top-0 bg-[#F4F2EE] border-b border-[rgba(11,11,12,0.14)]'
+        }`}
+        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)' }}
       >
-        <div className="max-w-[1360px] mx-auto px-4 md:px-8 h-16 flex items-center justify-between gap-6">
+        <div className="max-w-[1440px] mx-auto px-6 pb-3 flex items-center justify-between gap-4">
           <Link
             to="/"
-            aria-label={SITE_CONFIG.brandName}
-            className="min-h-[44px] inline-flex items-center whitespace-nowrap shrink-0"
+            aria-label={siteSettings.salonName}
+            className="min-h-[44px] inline-flex items-center shrink-0"
           >
-            <BrandLogo surface={isHeroDark ? 'dark' : 'light'} />
+            <BrandLogo surface="light" label={siteSettings.salonName} />
           </Link>
 
-          <nav
-            aria-label="Основная навигация"
-            className="hidden lg:flex items-center gap-7"
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-label="Открыть меню"
+            className="min-h-[44px] px-1 text-[14px] font-medium text-[#0B0B0C] hover:opacity-65 transition-opacity cursor-pointer whitespace-nowrap shrink-0"
           >
-            {DESKTOP_NAV_LINKS.map((item) => {
-              const active = pathname === item.to;
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  className={`font-display text-[11px] font-semibold uppercase tracking-[0.08em] whitespace-nowrap shrink-0 transition-colors duration-200 ${
-                    isHeroDark
-                      ? active
-                        ? 'text-[#FFFFFF]'
-                        : 'text-[#FFFFFF]/80 hover:text-[#FFFFFF]'
-                      : active
-                        ? 'text-[#111317]'
-                        : 'text-[#5A5F66] hover:text-[#111317]'
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
-
-          <div className="flex items-center gap-3 shrink-0">
-            <a
-              href={siteSettings.phoneHref}
-              onClick={() => trackEvent('click_call', { source: 'header_pill' })}
-              className="hidden lg:inline-flex h-10 px-5 rounded-full bg-[#0A0A0B] text-[#FFFFFF] hover:bg-[#111317] border border-[#FFFFFF]/15 font-display text-[11px] font-bold uppercase tracking-[0.08em] items-center transition-colors duration-200 whitespace-nowrap shrink-0"
-            >
-              Позвонить
-            </a>
-
-            <button
-              type="button"
-              onClick={() => setMenuOpen(true)}
-              aria-label="Открыть меню"
-              className={`lg:hidden w-11 h-11 inline-flex items-center justify-center cursor-pointer transition-colors duration-200 shrink-0 ${
-                isHeroDark ? 'text-[#FFFFFF]' : 'text-[#111317]'
-              }`}
-            >
-              <Icon name="menu" size={24} />
-            </button>
-          </div>
+            Меню
+          </button>
         </div>
       </header>
 
@@ -119,77 +65,88 @@ export const Header: React.FC = () => {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Навигация"
-          className="fixed inset-0 z-50 bg-[#0A0A0B] text-[#FFFFFF] flex flex-col justify-between p-5 sm:p-8 overflow-y-auto"
+          aria-label="Меню навигации"
+          className="fixed inset-0 z-50 bg-[#F4F2EE] text-[#0B0B0C] flex flex-col justify-between overflow-y-auto"
+          style={{
+            paddingTop: 'calc(env(safe-area-inset-top) + 12px)',
+            paddingBottom: 'calc(env(safe-area-inset-bottom) + 24px)',
+          }}
         >
-          <div className="flex items-center justify-between gap-4">
+          <div className="max-w-[1440px] w-full mx-auto px-6 pb-3 flex items-center justify-between border-b border-[rgba(11,11,12,0.14)]">
             <Link
               to="/"
               onClick={() => setMenuOpen(false)}
               className="min-h-[44px] inline-flex items-center"
             >
-              <BrandLogo surface="dark" />
+              <BrandLogo surface="light" label={siteSettings.salonName} />
             </Link>
             <button
               type="button"
-              aria-label="Закрыть меню"
               onClick={() => setMenuOpen(false)}
-              className="w-11 h-11 border border-[#2A2D33] hover:border-[#FFFFFF] text-[#FFFFFF] inline-flex items-center justify-center cursor-pointer transition-colors duration-200"
+              aria-label="Закрыть меню"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-end gap-2 text-[14px] font-medium cursor-pointer"
             >
-              <Icon name="close" size={20} />
+              <span>Закрыть</span>
+              <X size={20} strokeWidth={1.5} />
             </button>
           </div>
 
-          <nav aria-label="Мобильное меню" className="py-8 flex flex-col gap-3 text-left">
-            {MOBILE_NAV_LINKS.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                onClick={() => setMenuOpen(false)}
-                className={`font-display font-bold text-[22px] sm:text-[26px] leading-[1.2] py-1.5 transition-colors duration-200 ${
-                  pathname === item.to ? 'text-[#FFFFFF]' : 'text-[#9AA0A6] hover:text-[#FFFFFF]'
-                }`}
-              >
-                {item.label}
-              </Link>
-            ))}
+          <nav
+            aria-label="Основное меню"
+            className="max-w-[1440px] w-full mx-auto px-6 py-10 flex flex-col gap-2"
+          >
+            {MENU_ITEMS.map((item) => {
+              const active = pathname === item.to;
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setMenuOpen(false)}
+                  className={`py-3 border-b border-[rgba(11,11,12,0.14)] text-[28px] sm:text-[36px] leading-[1.15] font-medium tracking-[-0.01em] transition-opacity ${
+                    active ? 'text-[#0B0B0C]' : 'text-[#5C5A55] hover:text-[#0B0B0C]'
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
 
-            {favorites.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  setFavoritesOpen(true);
-                }}
-                className="mt-3 min-h-[48px] px-5 border border-[#2A2D33] hover:border-[#FFFFFF] flex items-center justify-between text-[14px] text-[#FFFFFF] cursor-pointer"
-              >
-                <span>Сохранённые автомобили</span>
-                <span className="tabular-nums font-medium">{favorites.length}</span>
-              </button>
+            {(favorites.length > 0 || compareIds.length > 0) && (
+              <div className="pt-6 flex flex-wrap gap-6 text-[14px]">
+                {favorites.length > 0 && (
+                  <Link
+                    to="/favorites"
+                    onClick={() => setMenuOpen(false)}
+                    className="underline underline-offset-4 hover:opacity-70"
+                  >
+                    Избранное ({favorites.length})
+                  </Link>
+                )}
+                {compareIds.length > 0 && (
+                  <Link
+                    to="/compare"
+                    onClick={() => setMenuOpen(false)}
+                    className="underline underline-offset-4 hover:opacity-70"
+                  >
+                    Сравнение ({compareIds.length})
+                  </Link>
+                )}
+              </div>
             )}
           </nav>
 
-          <div className="space-y-3 pt-4 border-t border-[#2A2D33] pb-[env(safe-area-inset-bottom)]">
-            <p className="text-[13px] text-[#9AA0A6]">{SITE_CONFIG.address}</p>
-            <div className="flex flex-col sm:flex-row gap-3">
-              <a
-                href={siteSettings.phoneHref}
-                onClick={() => trackEvent('click_call', { source: 'header_menu' })}
-                className="min-h-[48px] flex-1 px-5 rounded-full bg-[#FFFFFF] text-[#0A0A0B] hover:bg-[#E7E6E3] font-display text-[12px] font-bold uppercase tracking-[0.06em] inline-flex items-center justify-center gap-2 transition-colors duration-200"
-              >
-                <Icon name="call" size={16} />
-                <span className="tabular-nums">{siteSettings.phoneDisplay}</span>
-              </a>
-              <a
-                href={whatsappHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => trackEvent('click_whatsapp', { source: 'header_menu' })}
-                className="min-h-[48px] flex-1 px-5 rounded-full border border-[#2A2D33] hover:border-[#FFFFFF] text-[#FFFFFF] font-display text-[12px] font-bold uppercase tracking-[0.06em] inline-flex items-center justify-center transition-colors duration-200"
-              >
-                WhatsApp
-              </a>
+          <div className="max-w-[1440px] w-full mx-auto px-6 pt-6 border-t border-[rgba(11,11,12,0.14)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <p className="text-[14px] text-[#0B0B0C]">{siteSettings.address}</p>
+              <p className="text-[14px] text-[#5C5A55]">{siteSettings.hours}</p>
             </div>
+            <a
+              href={siteSettings.phoneHref}
+              onClick={() => trackEvent('call_click', { source: 'menu' })}
+              className="h-14 px-8 bg-[#0B0B0C] text-[#F4F2EE] text-[15px] font-semibold inline-flex items-center justify-center tabular-nums whitespace-nowrap hover:opacity-90 transition-opacity"
+            >
+              {siteSettings.phoneDisplay}
+            </a>
           </div>
         </div>
       )}

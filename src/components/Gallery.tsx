@@ -1,277 +1,132 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { DEFAULT_CAR_TINT } from '../data/config';
+import React, { useEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
 import { CarPhoto } from '../types/car';
 import { CarPhotoPlaceholder } from './CarPhotoPlaceholder';
-import { Icon } from './Icon';
 
 interface GalleryProps {
   photos: CarPhoto[];
-  video?: string;
   title: string;
-  brand: string;
-  model?: string;
-  tint?: string;
-  surface?: 'light' | 'dark';
 }
 
-type MediaSlide =
-  | { type: 'video'; src: string; poster?: string }
-  | { type: 'photo'; src: string; isPlaceholder: boolean };
-
-export const Gallery: React.FC<GalleryProps> = ({
-  photos,
-  video,
-  title,
-  brand,
-  model,
-  tint = DEFAULT_CAR_TINT,
-  surface = 'light',
-}) => {
-  const validPhotos = useMemo(
-    () => photos.filter((p) => p && typeof p.src === 'string' && p.src.trim().length > 0),
-    [photos]
-  );
-
-  const slides: MediaSlide[] = useMemo(() => {
-    const items: MediaSlide[] = [];
-    if (video && video.trim().length > 0) {
-      items.push({ type: 'video', src: video.trim(), poster: validPhotos[0]?.src });
-    }
-    for (const p of validPhotos) {
-      items.push({ type: 'photo', src: p.src, isPlaceholder: p.isPlaceholder });
-    }
-    return items;
-  }, [video, validPhotos]);
-
-  const [idx, setIdx] = useState(0);
-  const [fullscreenOpen, setFullscreenOpen] = useState(false);
-  const [broken, setBroken] = useState<Record<number, boolean>>({});
-  const touchStartX = useRef<number | null>(null);
+export const Gallery: React.FC<GalleryProps> = ({ photos, title }) => {
+  const realPhotos = photos.filter((p) => p?.src && !p.isPlaceholder);
+  const [index, setIndex] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const scrollerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!fullscreenOpen) return;
+    setIndex(0);
+  }, [title]);
+
+  useEffect(() => {
+    if (!lightboxOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setFullscreenOpen(false);
-      if (e.key === 'ArrowRight' && slides.length > 1) {
-        setIdx((p) => (p + 1) % slides.length);
-      }
-      if (e.key === 'ArrowLeft' && slides.length > 1) {
-        setIdx((p) => (p - 1 + slides.length) % slides.length);
-      }
+      if (e.key === 'Escape') setLightboxOpen(false);
+      if (e.key === 'ArrowRight') setIndex((i) => Math.min(realPhotos.length - 1, i + 1));
+      if (e.key === 'ArrowLeft') setIndex((i) => Math.max(0, i - 1));
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [fullscreenOpen, slides.length]);
+  }, [lightboxOpen, realPhotos.length]);
 
-  if (slides.length === 0) {
+  if (realPhotos.length === 0) {
     return (
-      <div className="aspect-[4/3] w-full rounded-none border border-[#E3E5E8] overflow-hidden">
-        <CarPhotoPlaceholder
-          brand={brand}
-          model={model}
-          tint={tint}
-          label="Фото готовится"
-          surface={surface}
-        />
+      <div className="w-full aspect-[3/2] bg-[#E6E3DD]">
+        <CarPhotoPlaceholder />
       </div>
     );
   }
 
-  const safeIdx = Math.min(idx, slides.length - 1);
-  const current = slides[safeIdx];
+  const handleScroll = () => {
+    const el = scrollerRef.current;
+    if (!el || el.clientWidth === 0) return;
+    const nextIdx = Math.round(el.scrollLeft / el.clientWidth);
+    setIndex(Math.max(0, Math.min(realPhotos.length - 1, nextIdx)));
+  };
 
   return (
-    <div className="space-y-3">
-      <div
-        onTouchStart={(e) => {
-          touchStartX.current = e.touches[0].clientX;
-        }}
-        onTouchEnd={(e) => {
-          if (touchStartX.current === null || slides.length < 2) return;
-          const diff = e.changedTouches[0].clientX - touchStartX.current;
-          touchStartX.current = null;
-          if (Math.abs(diff) > 40) {
-            setIdx((prev) =>
-              diff < 0 ? (prev + 1) % slides.length : (prev - 1 + slides.length) % slides.length
-            );
-          }
-        }}
-        className="relative aspect-[4/3] w-full overflow-hidden rounded-none bg-[#E7E6E3]"
-      >
-        {current.type === 'video' ? (
-          <video
-            src={current.src}
-            poster={current.poster}
-            controls
-            playsInline
-            muted
-            className="w-full h-full object-cover"
-          />
-        ) : !broken[safeIdx] ? (
-          <>
+    <>
+      <div className="relative w-full bg-[#E6E3DD]">
+        <div
+          ref={scrollerRef}
+          onScroll={handleScroll}
+          className="flex overflow-x-auto snap-x snap-mandatory scrollbar-hide"
+        >
+          {realPhotos.map((photo, idx) => (
             <button
+              key={`${photo.src}-${idx}`}
               type="button"
-              onClick={() => setFullscreenOpen(true)}
-              aria-label="Открыть фото на весь экран"
-              className="block w-full h-full cursor-zoom-in"
+              onClick={() => {
+                setIndex(idx);
+                setLightboxOpen(true);
+              }}
+              aria-label={`Открыть фото ${idx + 1} из ${realPhotos.length}`}
+              className="w-full shrink-0 snap-center aspect-[3/2] overflow-hidden cursor-zoom-in block"
             >
               <img
-                src={current.src}
-                alt={`${title} — фото ${safeIdx + 1}`}
-                width={1200}
-                height={900}
-                onError={() => setBroken((prev) => ({ ...prev, [safeIdx]: true }))}
+                src={photo.src}
+                alt={`${title} — фото ${idx + 1}`}
+                loading={idx === 0 ? 'eager' : 'lazy'}
                 className="w-full h-full object-cover"
               />
             </button>
-            {current.isPlaceholder && (
-              <span className="absolute bottom-3 left-3 px-2.5 py-1 bg-[#0A0A0B]/85 text-[#FFFFFF] font-display text-[10px] font-semibold uppercase tracking-[0.1em] leading-none">
-                ФОТО-ПРИМЕР
-              </span>
-            )}
-          </>
-        ) : (
-          <CarPhotoPlaceholder
-            brand={brand}
-            model={model}
-            tint={tint}
-            label="Фото готовится"
-            surface={surface}
-          />
-        )}
-
-        {slides.length > 1 && (
-          <div className="absolute bottom-3 right-3 flex items-center gap-1.5">
-            <span className="px-3 h-10 inline-flex items-center bg-[#FFFFFF]/92 border border-[#E3E5E8] text-[#111317] text-[13px] tabular-nums">
-              {safeIdx + 1} / {slides.length}
-            </span>
-            <button
-              type="button"
-              aria-label="Предыдущий кадр"
-              onClick={() => setIdx((p) => (p - 1 + slides.length) % slides.length)}
-              className="w-10 h-10 bg-[#FFFFFF]/92 border border-[#E3E5E8] text-[#111317] hover:bg-[#0A0A0B] hover:text-[#FFFFFF] hover:border-[#0A0A0B] inline-flex items-center justify-center cursor-pointer transition-colors duration-200"
-            >
-              <Icon name="arrow" size={16} className="rotate-180" />
-            </button>
-            <button
-              type="button"
-              aria-label="Следующий кадр"
-              onClick={() => setIdx((p) => (p + 1) % slides.length)}
-              className="w-10 h-10 bg-[#FFFFFF]/92 border border-[#E3E5E8] text-[#111317] hover:bg-[#0A0A0B] hover:text-[#FFFFFF] hover:border-[#0A0A0B] inline-flex items-center justify-center cursor-pointer transition-colors duration-200"
-            >
-              <Icon name="arrow" size={16} />
-            </button>
-          </div>
-        )}
-      </div>
-
-      {slides.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
-          {slides.map((s, i) => (
-            <button
-              key={`${s.src}-${i}`}
-              type="button"
-              aria-label={`Кадр ${i + 1}`}
-              onClick={() => setIdx(i)}
-              className={`w-24 aspect-[4/3] shrink-0 overflow-hidden rounded-none border cursor-pointer transition-all duration-200 ${
-                i === safeIdx
-                  ? 'border-[#111317] ring-1 ring-[#111317]'
-                  : 'border-[#E3E5E8] opacity-70 hover:opacity-100'
-              }`}
-            >
-              {s.type === 'video' ? (
-                <div className="w-full h-full bg-[#0A0A0B] text-[#FFFFFF] text-[12px] flex items-center justify-center">
-                  Видео
-                </div>
-              ) : (
-                <img
-                  src={s.src}
-                  alt={`${title} миниатюра ${i + 1}`}
-                  width={192}
-                  height={144}
-                  loading="lazy"
-                  decoding="async"
-                  className="w-full h-full object-cover"
-                />
-              )}
-            </button>
           ))}
         </div>
-      )}
 
-      {fullscreenOpen && (
+        <div className="absolute bottom-4 right-4 bg-[#0B0B0C]/75 text-[#F4F2EE] px-2.5 py-1 text-[12px] tabular-nums pointer-events-none">
+          {index + 1} / {realPhotos.length}
+        </div>
+      </div>
+
+      {lightboxOpen && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`Фотографии ${title}`}
-          onClick={() => setFullscreenOpen(false)}
-          className="fixed inset-0 z-50 bg-[#0A0A0B]/95 text-[#FFFFFF] flex flex-col justify-between p-4 sm:p-6"
+          aria-label="Просмотр фото"
+          className="fixed inset-0 z-50 bg-[#0B0B0C] text-[#F4F2EE] flex flex-col justify-between p-4 sm:p-6"
+          style={{
+            paddingTop: 'calc(env(safe-area-inset-top) + 16px)',
+            paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)',
+          }}
         >
-          <div
-            className="flex items-center justify-between gap-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <p className="font-display font-bold text-[15px] sm:text-[17px]">
-              {title} · {safeIdx + 1} / {slides.length}
-            </p>
+          <div className="flex items-center justify-between">
+            <span className="text-[14px] tabular-nums">
+              {index + 1} / {realPhotos.length}
+            </span>
             <button
               type="button"
+              onClick={() => setLightboxOpen(false)}
               aria-label="Закрыть просмотр"
-              onClick={() => setFullscreenOpen(false)}
-              className="w-11 h-11 border border-[#2A2D33] hover:border-[#FFFFFF] text-[#FFFFFF] inline-flex items-center justify-center cursor-pointer shrink-0"
+              className="w-11 h-11 inline-flex items-center justify-center cursor-pointer hover:opacity-70"
             >
-              <Icon name="close" size={18} />
+              <X size={24} strokeWidth={1.5} />
             </button>
           </div>
 
-          <div
-            className="flex-1 flex items-center justify-center py-4 min-h-0"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {current.type === 'video' ? (
-              <video
-                src={current.src}
-                poster={current.poster}
-                controls
-                playsInline
-                className="max-h-full max-w-full rounded-none"
-              />
-            ) : (
-              <img
-                src={current.src}
-                alt={`${title} — кадр ${safeIdx + 1}`}
-                className="max-h-full max-w-full object-contain rounded-none"
-              />
-            )}
+          <div className="flex-1 flex items-center justify-center min-h-0 py-4 overflow-hidden">
+            <img
+              src={realPhotos[index]?.src}
+              alt={`${title} — фото ${index + 1}`}
+              className="max-w-full max-h-full object-contain"
+            />
           </div>
 
-          {slides.length > 1 && (
-            <div
-              className="flex items-center justify-center gap-3"
-              onClick={(e) => e.stopPropagation()}
-            >
+          <div className="flex items-center justify-center gap-4 overflow-x-auto scrollbar-hide">
+            {realPhotos.map((p, i) => (
               <button
+                key={`${p.src}-thumb-${i}`}
                 type="button"
-                aria-label="Предыдущий кадр"
-                onClick={() => setIdx((p) => (p - 1 + slides.length) % slides.length)}
-                className="h-11 px-5 border border-[#2A2D33] hover:border-[#FFFFFF] text-[#FFFFFF] inline-flex items-center gap-2 cursor-pointer"
+                onClick={() => setIndex(i)}
+                className={`w-16 h-12 shrink-0 overflow-hidden border transition-opacity cursor-pointer ${
+                  i === index ? 'border-[#F4F2EE] opacity-100' : 'border-transparent opacity-50 hover:opacity-80'
+                }`}
               >
-                <Icon name="arrow" size={16} className="rotate-180" />
-                <span>Назад</span>
+                <img src={p.src} alt="" className="w-full h-full object-cover" />
               </button>
-              <button
-                type="button"
-                aria-label="Следующий кадр"
-                onClick={() => setIdx((p) => (p + 1) % slides.length)}
-                className="h-11 px-5 border border-[#2A2D33] hover:border-[#FFFFFF] text-[#FFFFFF] inline-flex items-center gap-2 cursor-pointer"
-              >
-                <span>Вперёд</span>
-                <Icon name="arrow" size={16} />
-              </button>
-            </div>
-          )}
+            ))}
+          </div>
         </div>
       )}
-    </div>
+    </>
   );
 };

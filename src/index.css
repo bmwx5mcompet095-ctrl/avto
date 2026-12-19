@@ -1,50 +1,69 @@
 @import "tailwindcss";
 
 :root {
-  --white: #FFFFFF;
-  --haze: #E7E6E3;
-  --ink: #111317;
-  --black: #0A0A0B;
-  --gray: #5A5F66;
-  --gray-l: #9AA0A6;
-  --line: #E3E5E8;
-  --car-tint: #5A626D;
+  --paper: #F4F2EE;
+  --hero-bg: #ECE9E3;
+  --placeholder: #E6E3DD;
+  --ghost: #DAD6CE;
+  --ink: #0B0B0C;
+  --muted: #5C5A55;
+  --line: rgba(11, 11, 12, 0.14);
+  --grid-line: rgba(11, 11, 12, 0.10);
+  --dark-text: #F4F2EE;
+  --dark-muted: #B9B6AF;
+  --dark-line: rgba(244, 242, 238, 0.16);
+  --accent: #0B0B0C;
+  --danger: #B42318;
 
-  --font-display: "Montserrat", system-ui, sans-serif;
-  --font-body: "Manrope", system-ui, sans-serif;
+  --font-body: "Montserrat", system-ui, -apple-system, sans-serif;
+  --font-model: "Oswald", "Montserrat", sans-serif;
 }
 
 @layer base {
   html {
     font-family: var(--font-body);
     font-weight: 400;
-    background-color: var(--white);
+    background-color: var(--paper);
     color: var(--ink);
     overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
     font-family: var(--font-body);
     font-weight: 400;
-    background-color: var(--white);
+    background-color: var(--paper);
     color: var(--ink);
-    font-size: 15px;
-    line-height: 1.5;
+    font-size: 16px;
+    line-height: 26px;
     overflow-x: clip;
   }
 
-  h1, h2, h3, .font-display {
-    font-family: var(--font-display);
+  h1, h2, h3 {
+    font-family: var(--font-body);
     text-wrap: balance;
   }
 
-  ::selection {
-    background-color: var(--ink);
-    color: var(--white);
+  .font-model {
+    font-family: var(--font-model);
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+
+  .caption-label {
+    font-size: 12px;
+    line-height: 16px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
   }
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background-color: var(--ink);
+    color: var(--paper);
   }
 
   *:focus-visible {
@@ -61,79 +80,128 @@
   display: none;
 }
 
-/* Dotted leader rule for price composition & spec tables */
+/* Dotted leader rule */
 .pm-leader-dots {
   flex: 1 1 auto;
-  min-width: 16px;
+  min-width: 12px;
   height: 1px;
   margin: 0 8px 4px;
-  background-image: radial-gradient(circle, currentColor 1px, transparent 1.2px);
-  background-size: 6px 1px;
-  background-repeat: repeat-x;
-  opacity: 0.35;
+  border-bottom: 1px dotted rgba(11, 11, 12, 0.28);
 }
 
-/* Hero slow zoom motion (12s, 1.00 -> 1.04) */
+/* Hero load choreography (runs once, <=1.2s) */
+@keyframes pmGhostSlide {
+  from {
+    transform: translateY(28%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes pmHeroClip {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
 @keyframes pmHeroZoom {
-  0% {
+  from {
     transform: scale(1);
   }
-  100% {
+  to {
     transform: scale(1.04);
   }
 }
 
-.pm-hero-zoom {
-  animation: pmHeroZoom 12s linear forwards;
+@keyframes pmHeroFade {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.pm-hero-ghost-in {
+  animation: pmGhostSlide 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.pm-hero-photo-clip {
+  animation: pmHeroClip 900ms cubic-bezier(0.16, 1, 0.3, 1) 150ms both;
+}
+
+.pm-hero-photo-zoom {
+  animation: pmHeroZoom 14s ease-out forwards;
   will-change: transform;
 }
 
-/* Single-value slider (credit calculator & custom order estimate) */
+.pm-hero-fade-in {
+  animation: pmHeroFade 500ms cubic-bezier(0.16, 1, 0.3, 1) 500ms both;
+}
+
+/* Flat zero-radius range slider (single value) */
 .pm-range {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
   height: 44px;
-  min-height: 44px;
   background: transparent;
-  outline: none;
   cursor: pointer;
-  touch-action: pan-y;
+  outline: none;
 }
 
 .pm-range::-webkit-slider-runnable-track {
   width: 100%;
-  height: 1px;
+  height: 2px;
   background: var(--line);
-  border: 0;
+  border-radius: 0;
 }
 
 .pm-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 16px;
-  height: 16px;
-  margin-top: -8px;
+  width: 4px;
+  height: 24px;
+  margin-top: -11px;
   background: var(--ink);
-  border: 2px solid var(--white);
-  border-radius: 9999px;
+  border: 0;
+  border-radius: 0;
   cursor: pointer;
 }
 
 .pm-range::-moz-range-track {
   width: 100%;
-  height: 1px;
+  height: 2px;
   background: var(--line);
-  border: 0;
+  border-radius: 0;
 }
 
 .pm-range::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
+  width: 4px;
+  height: 24px;
   background: var(--ink);
-  border: 2px solid var(--white);
-  border-radius: 9999px;
+  border: 0;
+  border-radius: 0;
   cursor: pointer;
+}
+
+/* Hatched pattern for busy/past time slider slots */
+.pm-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(11, 11, 12, 0.22),
+    rgba(11, 11, 12, 0.22) 2px,
+    transparent 2px,
+    transparent 6px
+  );
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -141,8 +209,13 @@
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
-  .pm-hero-zoom {
+  .pm-hero-ghost-in,
+  .pm-hero-photo-clip,
+  .pm-hero-photo-zoom,
+  .pm-hero-fade-in {
     animation: none !important;
+    opacity: 1 !important;
     transform: none !important;
+    clip-path: none !important;
   }
 }

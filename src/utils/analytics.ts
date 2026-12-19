@@ -1,17 +1,16 @@
+import { METRIKA_ID } from '../data/config';
+
 export type AnalyticsEventName =
-  | 'click_call'
-  | 'click_whatsapp'
-  | 'open_booking'
-  | 'submit_booking'
-  | 'submit_request'
-  | 'expert_choice'
-  | 'download_checklist'
-  | 'filter_used'
-  | 'calc_used';
+  | 'lead_testdrive'
+  | 'lead_view'
+  | 'lead_credit'
+  | 'lead_tradein'
+  | 'call_click'
+  | 'wa_click'
+  | 'tg_click';
 
 declare global {
   interface Window {
-    dataLayer?: Array<Record<string, unknown>>;
     ym?: (...args: unknown[]) => void;
   }
 }
@@ -21,29 +20,12 @@ export function trackEvent(
   payload?: Record<string, string | number | boolean | undefined>
 ): void {
   if (typeof window === 'undefined') return;
-
-  const cleanPayload: Record<string, string | number | boolean> = {};
-  if (payload) {
-    for (const [k, v] of Object.entries(payload)) {
-      if (v !== undefined) cleanPayload[k] = v;
-    }
-  }
+  const id = METRIKA_ID.trim();
+  if (!id || typeof window.ym !== 'function') return;
 
   try {
-    if (Array.isArray(window.dataLayer)) {
-      window.dataLayer.push({ event, ...cleanPayload });
-    }
+    window.ym(id, 'reachGoal', event, payload);
   } catch {
-    // Ignore telemetry queue failures
-  }
-
-  try {
-    window.dispatchEvent(
-      new CustomEvent('prestige:analytics', {
-        detail: { event, payload: cleanPayload, ts: Date.now() },
-      })
-    );
-  } catch {
-    // Ignore event dispatch failures
+    // Ignore analytics errors
   }
 }

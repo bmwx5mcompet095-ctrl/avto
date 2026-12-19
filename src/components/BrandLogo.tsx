@@ -1,36 +1,37 @@
 import React from 'react';
+import { SALON_NAME } from '../data/config';
 
 interface BrandLogoProps {
   surface?: 'light' | 'dark';
-  compact?: boolean;
+  label?: string;
 }
 
 export const BrandLogo: React.FC<BrandLogoProps> = ({
   surface = 'light',
-  compact = false,
+  label = SALON_NAME,
 }) => {
-  const isLight = surface === 'light';
+  const parts = label.trim().split(/\s+/);
+  const first = parts[0] || label;
+  const rest = parts.slice(1).join(' ');
 
   return (
     <span
-      className={`font-display inline-flex items-baseline gap-1.5 whitespace-nowrap shrink-0 select-none ${
-        isLight ? 'text-[#111317]' : 'text-[#FFFFFF]'
+      className={`inline-flex items-baseline gap-2 whitespace-nowrap shrink-0 select-none ${
+        surface === 'dark' ? 'text-[#F4F2EE]' : 'text-[#0B0B0C]'
       }`}
     >
-      <span
-        className={`font-extrabold uppercase tracking-[0.04em] leading-none ${
-          compact ? 'text-[16px]' : 'text-[18px] sm:text-[20px]'
-        }`}
-      >
-        PRESTIGE
+      <span className="font-semibold uppercase tracking-[0.06em] text-[15px] sm:text-[16px] leading-none">
+        {first}
       </span>
-      <span
-        className={`font-normal uppercase tracking-[0.18em] leading-none ${
-          compact ? 'text-[10px]' : 'text-[11px]'
-        } ${isLight ? 'text-[#5A5F66]' : 'text-[#FFFFFF]/80'}`}
-      >
-        MOTORS
-      </span>
+      {rest && (
+        <span
+          className={`font-normal uppercase tracking-[0.12em] text-[12px] leading-none ${
+            surface === 'dark' ? 'text-[#B9B6AF]' : 'text-[#5C5A55]'
+          }`}
+        >
+          {rest}
+        </span>
+      )}
     </span>
   );
 };

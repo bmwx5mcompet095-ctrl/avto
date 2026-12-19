@@ -1,427 +1,214 @@
-import heroShowroomImg from '../assets/images/hero_meridian_showroom_1797256423951.jpg';
 import {
   BrandItem,
-  CompanyConfig,
-  ExpertPartnerItem,
   FaqEntry,
   ManagerProfile,
-  OfferItem,
-  ProcessStepItem,
-  ReviewItem,
-  ServicesToggleConfig,
+  SalonSegment,
   SiteSettings,
+  TeamMember,
+  WorkScheduleDay,
 } from '../types/car';
 
-export const PLACEHOLDER_MARKER = '[ЗАПОЛНИТЬ]';
-export const DEFAULT_CAR_TINT = '#5A626D';
+export const SALON_NAME = 'Prestige Motors';
+export const SALON_CITY = 'Москва';
+export const SALON_ADDRESS = 'Москва, Кутузовский проспект, 48';
+export const SALON_PHONE = '+7 (495) 780-48-48';
+export const SALON_PHONE_HREF = 'tel:+74957804848';
+export const SALON_WHATSAPP = '74957804848';
+export const SALON_TELEGRAM = 'prestigemotors_msk';
+export const SALON_EMAIL = 'sales@prestigemotors.ru';
 
-export function isDataFilled(value: unknown): boolean {
-  if (value === null || value === undefined) return false;
-  if (typeof value === 'string') {
-    const trimmed = value.trim();
-    return trimmed.length > 0 && trimmed !== PLACEHOLDER_MARKER;
-  }
-  if (typeof value === 'number') return Number.isFinite(value);
-  if (Array.isArray(value)) return value.length > 0;
-  if (typeof value === 'object') return Object.values(value).some(isDataFilled);
-  return Boolean(value);
-}
+export const SEGMENT: SalonSegment = 'premium';
+export const BRAND_COLOR = '#0B0B0C';
 
-export const MAP_COORDS = {
-  lat: 55.7308,
-  lng: 37.4842,
-} as const;
+export const RATE_PERCENT = 17.5;
+export const DOWN_MIN_PERCENT = 20;
+export const TESTDRIVE_MIN = 30;
+export const VIEW_MIN = 45;
+export const LEAD_TIME_MIN = 60;
+export const BOOKED_SLOTS: string[] = []; // Format: "YYYY-MM-DD HH:MM" — пусто, ничего не выдумано
+export const TESTDRIVE_NOTE = 'Для тест-драйва возьмите водительское удостоверение и паспорт.';
+export const METRIKA_ID = '';
+export const ADMIN_PATH = 'manage-pm-7k9x';
 
-export const MAP_LINKS = {
-  yandexMaps: `https://yandex.ru/maps/?pt=${MAP_COORDS.lng},${MAP_COORDS.lat}&z=16&l=map`,
-  yandexEmbed: `https://yandex.ru/map-widget/v1/?ll=${MAP_COORDS.lng}%2C${MAP_COORDS.lat}&z=16&pt=${MAP_COORDS.lng}%2C${MAP_COORDS.lat}%2Cpm2rdm`,
-  twogis: `https://2gis.ru/moscow/geo/${MAP_COORDS.lng},${MAP_COORDS.lat}`,
-  route: `https://yandex.ru/maps/?rtext=~${MAP_COORDS.lat},${MAP_COORDS.lng}`,
+export const SCHEDULE: WorkScheduleDay[] = [
+  { day: 1, label: 'Понедельник', shortLabel: 'Пн', open: '10:00', close: '21:00', closed: false },
+  { day: 2, label: 'Вторник', shortLabel: 'Вт', open: '10:00', close: '21:00', closed: false },
+  { day: 3, label: 'Среда', shortLabel: 'Ср', open: '10:00', close: '21:00', closed: false },
+  { day: 4, label: 'Четверг', shortLabel: 'Чт', open: '10:00', close: '21:00', closed: false },
+  { day: 5, label: 'Пятница', shortLabel: 'Пт', open: '10:00', close: '21:00', closed: false },
+  { day: 6, label: 'Суббота', shortLabel: 'Сб', open: '10:00', close: '21:00', closed: false },
+  { day: 0, label: 'Воскресенье', shortLabel: 'Вс', open: '10:00', close: '21:00', closed: false },
+];
+
+export const COPY = {
+  heroTitle: 'Цена в договоре равна цене на сайте.',
+  heroCta: 'Записаться на тест-драйв',
+  paymentHeading: 'Какой платёж в месяц вам комфортен?',
+  aboutHeading: 'О салоне',
+  aboutOneLine:
+    'Продаём автомобили с пробегом и под заказ в Москве по открытой цене в договоре и с возможностью проверки до сделки.',
+  contactsHeading: 'Контакты',
+  notFoundTitle: 'Страница не найдена',
 };
 
-export interface UpcomingSlotItem {
-  iso: string;
-  dayLabel: string;
-  timeLabel: string;
-  fullLabel: string;
-}
-
-/**
- * Возвращает ближайшие БУДУЩИЕ слоты по времени Москвы (Europe/Moscow).
- * Формат: «сегодня в 15:30», «завтра в 11:00» — без заглавной буквы в середине фраз.
- */
-export function getUpcomingMoscowSlots(
-  rawIsoSlots: string[],
-  nowMs = Date.now()
-): UpcomingSlotItem[] {
-  if (!Array.isArray(rawIsoSlots) || rawIsoSlots.length === 0) return [];
-
-  const moscowFmtDate = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Moscow',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
-  const moscowFmtTime = new Intl.DateTimeFormat('ru-RU', {
-    timeZone: 'Europe/Moscow',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-
-  const todayStr = moscowFmtDate.format(new Date(nowMs));
-  const tomorrowStr = moscowFmtDate.format(new Date(nowMs + 86_400_000));
-
-  const parsed = rawIsoSlots
-    .map((iso) => {
-      const ts = Date.parse(iso);
-      return Number.isFinite(ts) ? { iso, ts } : null;
-    })
-    .filter((item): item is { iso: string; ts: number } => Boolean(item))
-    .filter((item) => item.ts > nowMs + 15 * 60 * 1000)
-    .sort((a, b) => a.ts - b.ts);
-
-  if (parsed.length === 0) {
-    const uniqueHours = Array.from(
-      new Set(
-        rawIsoSlots
-          .map((s) => s.match(/T(\d{2}:\d{2})/)?.[1])
-          .filter((t): t is string => Boolean(t))
-      )
-    ).sort();
-
-    const projected: Array<{ iso: string; ts: number; dateStr: string; timeLabel: string }> = [];
-    for (const dateStr of [todayStr, tomorrowStr]) {
-      for (const hhmm of uniqueHours) {
-        const iso = `${dateStr}T${hhmm}:00+03:00`;
-        const ts = Date.parse(iso);
-        if (Number.isFinite(ts) && ts > nowMs + 15 * 60 * 1000) {
-          projected.push({ iso, ts, dateStr, timeLabel: hhmm });
-        }
-      }
-    }
-
-    const todayFuture = projected.filter((p) => p.dateStr === todayStr);
-    const chosen =
-      todayFuture.length > 0 ? todayFuture : projected.filter((p) => p.dateStr === tomorrowStr);
-
-    return chosen.map((p) => {
-      const dayLabel = p.dateStr === todayStr ? 'сегодня' : 'завтра';
-      return {
-        iso: p.iso,
-        dayLabel,
-        timeLabel: p.timeLabel,
-        fullLabel: `${dayLabel} в ${p.timeLabel}`,
-      };
-    });
-  }
-
-  const withMeta = parsed.map((p) => {
-    const dStr = moscowFmtDate.format(new Date(p.ts));
-    const timeLabel = moscowFmtTime.format(new Date(p.ts));
-    const dayLabel =
-      dStr === todayStr
-        ? 'сегодня'
-        : dStr === tomorrowStr
-          ? 'завтра'
-          : new Intl.DateTimeFormat('ru-RU', {
-              timeZone: 'Europe/Moscow',
-              day: 'numeric',
-              month: 'short',
-            }).format(new Date(p.ts));
-    return {
-      iso: p.iso,
-      dayLabel,
-      timeLabel,
-      fullLabel: `${dayLabel} в ${timeLabel}`,
-    };
-  });
-
-  const todayOnly = withMeta.filter((s) => s.dayLabel === 'сегодня');
-  return todayOnly.length > 0
-    ? todayOnly
-    : withMeta.filter((s) => s.dayLabel !== 'сегодня').slice(0, 4);
-}
-
-export interface OrderStageConfig {
-  title: string;
-  duration: string;
+export interface RuleFact {
+  id: string;
   text: string;
 }
 
-export interface EstimateRatesConfig {
-  deliveryLabel: string;
-  deliveryAmount: number;
-  dutyRatePercent: number;
-  recyclingFeeAmount: number;
-  commissionPercent: number;
-}
+/**
+ * До 3 коротких фактов на первом экране. Пустые строки автоматически скрываются.
+ */
+export const RULES: RuleFact[] = [
+  { id: 'price', text: 'Фиксированная цена в договоре' },
+  { id: 'check', text: 'Проверка до сделки' },
+  { id: 'booking', text: 'Тест-драйв по записи' },
+];
 
-export interface SiteConfig {
-  company: CompanyConfig;
-  brandName: string;
-  city: string;
-  phone: string;
-  phoneHref: string;
-  whatsapp: string;
-  telegram: string;
-  email: string;
-  address: string;
-  workHours: string;
-  parkingInfo: string;
-  legalName: string;
-  inn: string;
-  ogrn: string;
-  about: string;
-  services: ServicesToggleConfig;
-  foundedYear: number | null;
-  soldCount: number | null;
-  creditRate: number | null;
-  creditDownDefault: number;
-  creditTermDefault: number;
-  creditExtras: string;
-  tradeInMinutes: number | null;
-  commissionPercent: number | null;
-  orderDeliveryDays: string;
-  returnPolicy: string;
-  expertAllowed: boolean;
-  expertSlotMinutes: number;
-  expertHoldHours: number;
-  priceIncludes: string;
-  priceExcludes: string;
-  priceLockHours: number;
-  partnerExperts: ExpertPartnerItem[];
-  expertProvides: string[];
-  expertChecklist: string[];
-  findingsPolicy: string;
-  contractSampleUrl: string;
-  process: ProcessStepItem[];
-  faq: FaqEntry[];
-  offers: OfferItem[];
-  slots: string[];
-  manager: ManagerProfile;
-  reviews: ReviewItem[];
-  orderStages: OrderStageConfig[];
-  estimateDefaults: EstimateRatesConfig;
-  heroImage: string;
-  leadWebhookUrl: string;
-  mapCoords: typeof MAP_COORDS;
-  sampleMode: boolean;
-}
-
-const companyConfig: CompanyConfig = {
-  name: 'Prestige Motors',
-  city: 'Москва',
-  phone: '+7 (495) 780-48-48',
-  phoneHref: 'tel:+74957804848',
-  whatsapp: '74957804848',
-  telegram: 'prestigemotors_msk',
-  email: 'sales@prestigemotors.ru',
-  address: 'Москва, Кутузовский проспект, 48',
-  workHours: 'Ежедневно с 10:00 до 21:00',
-  parkingInfo: 'Крытый паркинг для осмотра автомобилей',
-  socials: [
-    { label: 'WhatsApp', href: 'https://wa.me/74957804848' },
-    { label: 'Telegram', href: 'https://t.me/prestigemotors_msk' },
-  ],
-  legalName: PLACEHOLDER_MARKER,
-  inn: PLACEHOLDER_MARKER,
-  ogrn: PLACEHOLDER_MARKER,
+export const MAP_LINKS = {
+  yandexMaps: 'https://yandex.ru/maps/?text=Москва%2C%20Кутузовский%20проспект%2C%2048',
+  twogis: 'https://2gis.ru/moscow/search/Кутузовский%20проспект%2C%2048',
+  route: 'https://yandex.ru/maps/?rtext=~Москва%2C%20Кутузовский%20проспект%2C%2048',
+  yandexReviews: 'https://yandex.ru/maps/?text=Москва%2C%20Кутузовский%20проспект%2C%2048&tab=reviews',
 };
 
-export const SITE_CONFIG: SiteConfig = {
-  sampleMode: true,
-  company: companyConfig,
-  brandName: companyConfig.name,
-  city: companyConfig.city,
-  phone: companyConfig.phone,
-  phoneHref: companyConfig.phoneHref,
-  whatsapp: companyConfig.whatsapp,
-  telegram: companyConfig.telegram,
-  email: companyConfig.email,
-  address: companyConfig.address,
-  workHours: companyConfig.workHours,
-  parkingInfo: companyConfig.parkingInfo,
-  legalName: companyConfig.legalName,
-  inn: companyConfig.inn,
-  ogrn: companyConfig.ogrn,
-  about:
-    'Салон на Кутузовском проспекте, 48. Продаём автомобили с пробегом от 10 до 40 млн ₽ и возим под заказ с открытой сметой и правом проверки вашим независимым экспертом до сделки.',
-  services: {
-    sales: true,
-    selection: true,
-    tradeIn: true,
-    commission: true,
-    customOrder: true,
-  },
-  foundedYear: null,
-  soldCount: null,
-  creditRate: null,
-  creditDownDefault: 30,
-  creditTermDefault: 60,
-  creditExtras: 'Без обязательных страховок и доплат к цене автомобиля',
-  tradeInMinutes: null,
-  commissionPercent: 5,
-  orderDeliveryDays: PLACEHOLDER_MARKER,
-  returnPolicy: 'Возврат задатка по договору при отказе до постановки на учёт.',
-  expertAllowed: true,
-  expertSlotMinutes: 90,
-  expertHoldHours: 24,
-  priceIncludes: 'Автомобиль, ЭПТС, договор купли-продажи, время на независимую экспертизу',
-  priceExcludes: 'Полис ОСАГО/КАСКО и госпошлина за регистрацию в ГИБДД',
-  priceLockHours: 48,
-  partnerExperts: [],
-  expertProvides: [
-    'Двухстоечный подъёмник для осмотра днища, подвески и агрегатов',
-    'Бестеневое освещение поста диагностики в закрытом паркинге',
-    'Доступ к диагностическому разъёму OBD-II для сканера вашего эксперта',
-    'Выделенное время 90 минут без сопровождения и давления менеджера',
-  ],
-  expertChecklist: [
-    'Кузов и следы окраски',
-    'Подвеска и рулевое управление',
-    'Двигатель и коробка передач',
-    'Электроника и память блоков',
-    'Салон и работа систем комфорта',
-    'Документы, VIN и сверка пробега',
-  ],
-  findingsPolicy:
-    'Если независимый эксперт выявляет существенный дефект, не указанный в описании до осмотра, вы вправе отказаться от покупки с полным возвратом задатка в день обращения или согласовать устранение до выдачи автомобиля.',
-  contractSampleUrl: PLACEHOLDER_MARKER,
-  process: [
-    {
-      title: 'Фиксация цены и автомобиля',
-      text: 'При записи на осмотр цена закрепляется за вами на 48 часов, а автомобиль удерживается на 24 часа для проверки.',
-      duration: '48 часов',
-    },
-    {
-      title: 'Осмотр вашим экспертом в паркинге',
-      text: 'Предоставляем подъёмник, освещение и доступ к OBD-II. Ваш специалист работает самостоятельно по чек-листу.',
-      duration: '90 минут',
-    },
-    {
-      title: 'Подписание договора и расчёт',
-      text: 'Договор купли-продажи оформляется по цене сайта без доплат и комиссий, оплата переводом, наличными, в трейд-ин или кредит.',
-      duration: 'В день визита',
-    },
-  ],
-  faq: [
-    {
-      q: 'Можно ли приехать со своим автоэкспертом?',
-      a: 'Да. Мы бронируем пост на 90 минут, закрепляем автомобиль на 24 часа, предоставляем подъёмник, свет и доступ к диагностическому разъёму.',
-    },
-    {
-      q: 'Почему цена в договоре равна цене на сайте?',
-      a: 'Мы работаем по правилу «Одна цена»: без торга, скрытых комиссий салона и обязательного дооборудования. Состав цены зафиксирован в карточке авто.',
-    },
-    {
-      q: 'На сколько фиксируется цена после записи на осмотр?',
-      a: 'После записи на осмотр цена фиксируется за вами на 48 часов, а автомобиль удерживается на время экспертизы (24 часа).',
-    },
-    {
-      q: 'Что делать, если у меня нет своего эксперта?',
-      a: 'В шторке записи выберите пункт «Нужен эксперт» — поможем согласовать визит независимого диагноста или отправим чек-лист проверки в WhatsApp.',
-    },
-    {
-      q: 'Какие условия по автокредиту и трейд-ин?',
-      a: 'Кредит рассчитывается по прямой аннуитетной формуле на срок 12–84 месяца со взносом 0–90% без скрытых страховок. Для трейд-ин и комиссии оставьте параметры авто.',
-    },
-  ],
-  offers: [],
-  slots: [
-    '2026-12-17T10:30:00+03:00',
-    '2026-12-17T13:30:00+03:00',
-    '2026-12-17T16:00:00+03:00',
-    '2026-12-17T18:30:00+03:00',
-    '2026-12-18T11:00:00+03:00',
-    '2026-12-18T14:00:00+03:00',
-    '2026-12-18T17:00:00+03:00',
-  ],
-  manager: {
-    name: PLACEHOLDER_MARKER,
-    role: 'Отдел продаж и экспертизы',
-    photo: '',
-    replyMinutes: null,
-  },
-  reviews: [],
-  orderStages: [
-    { title: 'Подбор вариантов', duration: 'По запросу', text: 'Отбираем автомобили по модели, цвету и подтверждённому бюджету.' },
-    { title: 'Выездная проверка', duration: 'До выкупа', text: 'Передаём фото, видео и отчёт проверки до оплаты автомобиля.' },
-    { title: 'Фиксация сметы', duration: 'В договоре', text: 'Закрепляем цену выкупа, доставку, пошлину, утильсбор и комиссию 5%.' },
-    { title: 'Доставка и ЭПТС', duration: PLACEHOLDER_MARKER, text: 'Крытый автовоз, таможенное оформление и выдача на Кутузовском, 48.' },
-  ],
-  estimateDefaults: {
-    deliveryLabel: 'Крытая доставка и страхование',
-    deliveryAmount: 480000,
-    dutyRatePercent: 48,
-    recyclingFeeAmount: 1300000,
-    commissionPercent: 5,
-  },
-  heroImage: heroShowroomImg,
-  leadWebhookUrl: '',
-  mapCoords: MAP_COORDS,
+export const LEGAL_REQUISITES = {
+  legalName: '',
+  inn: '',
+  ogrn: '',
 };
+
+export const MANAGER_PROFILE: ManagerProfile = {
+  name: 'Отдел продаж Prestige Motors',
+  role: 'Консультация и организация просмотра',
+  photo: '',
+  phone: SALON_PHONE,
+  telegram: SALON_TELEGRAM,
+  whatsapp: SALON_WHATSAPP,
+};
+
+export const TEAM: TeamMember[] = [
+  { id: 'sales', name: 'Отдел продаж', role: 'Подбор, показ и сопровождение сделки' },
+  { id: 'finance', name: 'Кредит и трейд-ин', role: 'Расчёт финансирования и оценка обмена' },
+];
 
 export const FINANCE_CONFIG = {
-  creditRatePercent: SITE_CONFIG.creditRate ?? 0,
-  minDownPercent: 0,
+  creditRatePercent: RATE_PERCENT,
+  minDownPercent: DOWN_MIN_PERCENT,
   maxDownPercent: 90,
-  defaultDownPercent: SITE_CONFIG.creditDownDefault,
+  defaultDownPercent: 30,
   minTermMonths: 12,
   maxTermMonths: 84,
-  defaultTermMonths: SITE_CONFIG.creditTermDefault,
+  defaultTermMonths: 60,
   termOptions: [12, 24, 36, 48, 60, 84],
 };
 
+export const FINANCE_FAQ: FaqEntry[] = [
+  {
+    q: 'Как рассчитывается ежемесячный платёж?',
+    a: 'По стандартной аннуитетной формуле от суммы кредита за вычетом первоначального взноса и стоимости трейд-ин. Итоговые условия зависят от одобрения банка.',
+  },
+  {
+    q: 'Можно ли использовать свой автомобиль как первоначальный взнос?',
+    a: 'Да. Вы можете заполнить форму трейд-ин на этой странице, и после оценки сумма зачёта войдёт в первоначальный взнос.',
+  },
+  {
+    q: 'Какой минимальный первоначальный взнос?',
+    a: `В предварительном расчёте на сайте минимальный взнос составляет ${DOWN_MIN_PERCENT}% от стоимости автомобиля.`,
+  },
+  {
+    q: 'Обязательно ли оформлять дополнительные услуги при покупке в кредит?',
+    a: 'Цена автомобиля в договоре остаётся равной цене на сайте. Состав сделки обсуждается заранее до подписания документов.',
+  },
+];
+
+export const ORDER_STAGES = [
+  {
+    title: 'Подбор',
+    text: 'Ищем автомобиль по вашим параметрам модели, года, пробега и бюджета.',
+  },
+  {
+    title: 'Проверка',
+    text: 'Отправляем фото, видео и доступную историю автомобиля до внесения оплаты.',
+  },
+  {
+    title: 'Договор',
+    text: 'Фиксируем стоимость автомобиля, логистику, таможенные расходы и условия поставки.',
+  },
+  {
+    title: 'Выдача',
+    text: 'Доставляем автомобиль в Москву, оформляем ЭПТС и передаём в салоне.',
+  },
+];
+
 export const defaultSiteSettings: SiteSettings = {
-  phoneDisplay: SITE_CONFIG.phone,
-  phoneHref: SITE_CONFIG.phoneHref,
-  whatsappNumber: SITE_CONFIG.whatsapp,
-  telegramUsername: SITE_CONFIG.telegram,
-  address: SITE_CONFIG.address,
-  hours: SITE_CONFIG.workHours,
-  email: SITE_CONFIG.email,
-  heroPhoto: SITE_CONFIG.heroImage,
-  creditRatePercent: SITE_CONFIG.creditRate ?? undefined,
+  salonName: SALON_NAME,
+  phoneDisplay: SALON_PHONE,
+  phoneHref: SALON_PHONE_HREF,
+  whatsappNumber: SALON_WHATSAPP,
+  telegramUsername: SALON_TELEGRAM,
+  address: SALON_ADDRESS,
+  hours: 'Ежедневно, 10:00–21:00',
+  email: SALON_EMAIL,
+  heroTitle: COPY.heroTitle,
+  heroPhoto: '/salon/hero.jpg',
+  creditRatePercent: RATE_PERCENT,
+  legalName: LEGAL_REQUISITES.legalName,
+  inn: LEGAL_REQUISITES.inn,
+  ogrn: LEGAL_REQUISITES.ogrn,
+  testdriveNote: TESTDRIVE_NOTE,
+  brandColor: BRAND_COLOR,
+  metrikaId: METRIKA_ID,
 };
 
 export const brandCatalog: BrandItem[] = [
-  { name: 'Aston Martin', slug: 'aston-martin' },
-  { name: 'Audi', slug: 'audi' },
-  { name: 'Bentley', slug: 'bentley' },
-  { name: 'BMW', slug: 'bmw' },
-  { name: 'Ferrari', slug: 'ferrari' },
-  { name: 'Lamborghini', slug: 'lamborghini' },
-  { name: 'Land Rover', slug: 'land-rover' },
-  { name: 'Lexus', slug: 'lexus' },
-  { name: 'Mercedes-Benz', slug: 'mercedes-benz' },
-  { name: 'Porsche', slug: 'porsche' },
+  { name: 'Aston Martin', slug: 'aston-martin', iconSlug: 'astonmartin' },
+  { name: 'Audi', slug: 'audi', iconSlug: 'audi' },
+  { name: 'Bentley', slug: 'bentley', iconSlug: 'bentley' },
+  { name: 'BMW', slug: 'bmw', iconSlug: 'bmw' },
+  { name: 'Ferrari', slug: 'ferrari', iconSlug: 'ferrari' },
+  { name: 'Lamborghini', slug: 'lamborghini', iconSlug: 'lamborghini' },
+  { name: 'Land Rover', slug: 'land-rover', iconSlug: 'landrover' },
+  { name: 'Lexus', slug: 'lexus', iconSlug: 'lexus' },
+  { name: 'Mercedes-Benz', slug: 'mercedes-benz', iconSlug: 'mercedes' },
+  { name: 'Porsche', slug: 'porsche', iconSlug: 'porsche' },
 ];
 
-export function getLegalRequisitesLines(): string[] {
+export const COLOR_SWATCHES: Array<{ name: string; hex: string }> = [
+  { name: 'Чёрный', hex: '#18181B' },
+  { name: 'Серый', hex: '#6B7280' },
+  { name: 'Белый', hex: '#F3F4F6' },
+  { name: 'Зелёный', hex: '#1B5E4A' },
+  { name: 'Синий', hex: '#1D4ED8' },
+  { name: 'Красный', hex: '#B91C1C' },
+];
+
+export function getBrandIconUrl(brandName: string): string | null {
+  const item = brandCatalog.find((b) => b.name.toLowerCase() === brandName.toLowerCase());
+  const slug = item?.iconSlug || brandName.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!slug) return null;
+  return `https://cdn.simpleicons.org/${slug}/0B0B0C`;
+}
+
+export function getLegalRequisitesLines(settings?: Pick<SiteSettings, 'legalName' | 'inn' | 'ogrn'>): string[] {
+  const legalName = settings?.legalName ?? LEGAL_REQUISITES.legalName;
+  const inn = settings?.inn ?? LEGAL_REQUISITES.inn;
+  const ogrn = settings?.ogrn ?? LEGAL_REQUISITES.ogrn;
   const lines: string[] = [];
-  if (isDataFilled(SITE_CONFIG.company.legalName)) lines.push(SITE_CONFIG.company.legalName.trim());
-  if (isDataFilled(SITE_CONFIG.company.inn)) lines.push(`ИНН ${SITE_CONFIG.company.inn.trim()}`);
-  if (isDataFilled(SITE_CONFIG.company.ogrn)) lines.push(`ОГРН ${SITE_CONFIG.company.ogrn.trim()}`);
+  if (legalName.trim()) lines.push(legalName.trim());
+  if (inn.trim()) lines.push(`ИНН ${inn.trim()}`);
+  if (ogrn.trim()) lines.push(`ОГРН ${ogrn.trim()}`);
   return lines;
 }
 
-export function getUnfilledConfigKeys(): string[] {
-  const checkMap: Array<[string, unknown]> = [
-    ['config.company.legalName', SITE_CONFIG.company.legalName],
-    ['config.company.inn', SITE_CONFIG.company.inn],
-    ['config.company.ogrn', SITE_CONFIG.company.ogrn],
-    ['config.foundedYear', SITE_CONFIG.foundedYear],
-    ['config.soldCount', SITE_CONFIG.soldCount],
-    ['config.creditRate', SITE_CONFIG.creditRate],
-    ['config.tradeInMinutes', SITE_CONFIG.tradeInMinutes],
-    ['config.partnerExperts', SITE_CONFIG.partnerExperts],
-    ['config.contractSampleUrl', SITE_CONFIG.contractSampleUrl],
-    ['config.manager.name', SITE_CONFIG.manager.name],
-    ['config.manager.photo', SITE_CONFIG.manager.photo],
-    ['config.manager.replyMinutes', SITE_CONFIG.manager.replyMinutes],
-    ['config.reviews', SITE_CONFIG.reviews],
-    ['config.orderDeliveryDays', SITE_CONFIG.orderDeliveryDays],
-    ['config.leadWebhookUrl', SITE_CONFIG.leadWebhookUrl],
-  ];
-  return checkMap.filter(([, value]) => !isDataFilled(value)).map(([key]) => key);
+export function getScheduleLabel(schedule: WorkScheduleDay[]): string {
+  const openDays = schedule.filter((d) => !d.closed);
+  if (openDays.length === 0) return 'По записи';
+  const first = openDays[0];
+  const allSame =
+    openDays.length === 7 &&
+    openDays.every((d) => d.open === first.open && d.close === first.close);
+  if (allSame) return `Ежедневно, ${first.open}–${first.close}`;
+  if (openDays.length === 7) return `Ежедневно`;
+  return `${openDays.map((d) => d.shortLabel).join(', ')}, ${first.open}–${first.close}`;
 }

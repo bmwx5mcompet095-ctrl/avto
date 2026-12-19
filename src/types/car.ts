@@ -1,10 +1,8 @@
-export type CarStatus = 'in_stock' | 'reserved' | 'order';
+export type CarStatus = 'in_stock' | 'reserved' | 'order' | 'sold' | 'hidden';
 
 export type CheckStatus = 'ok' | 'checking' | 'none';
 
 export type CarCheckKey = 'pts' | 'service' | 'legal' | 'body';
-
-export type ExpertSelectionMode = 'alone' | 'own' | 'partner';
 
 export type BodyType =
   | 'Седан'
@@ -14,8 +12,10 @@ export type BodyType =
   | 'Лифтбек';
 
 export type FuelType = 'Бензин' | 'Дизель' | 'Гибрид' | 'Электро';
-export type TransmissionType = 'Автомат' | 'Робот' | 'Редуктор';
-export type DriveType = 'Полный' | 'Задний';
+export type TransmissionType = 'Автомат' | 'Робот' | 'Вариатор' | 'Механика' | 'Редуктор';
+export type DriveType = 'Полный' | 'Задний' | 'Передний';
+
+export type SalonSegment = 'premium' | 'mid' | 'economy';
 
 export interface CarPhoto {
   src: string;
@@ -41,9 +41,6 @@ export interface CarOptionsMap {
   мультимедиа: string[];
 }
 
-export type HeroMode = 'photo' | 'studio';
-export type HeroTone = 'light' | 'dark';
-
 export interface Car {
   id: string;
   sku: string;
@@ -58,10 +55,7 @@ export interface Car {
   mileage: number;
   price: number;
   priceOld?: number;
-  priceIncludes: string;
-  priceExcludes: string;
   priceHistory: PriceHistoryPoint[];
-  priceBasis?: string;
   power: number;
   engine: string;
   fuel: FuelType;
@@ -69,15 +63,15 @@ export interface Car {
   drive: DriveType;
   bodyType: BodyType;
   color: string;
-  tint: string;
+  colorHex?: string;
   owners: number;
-  cutout?: string;
-  heroMode?: HeroMode;
-  heroTone?: HeroTone;
-  heroPhoto?: string;
-  heroFocus?: { x: number; y: number };
+  ptsType?: string;
+  serviceHistory?: string;
+  accidents?: string;
+  restrictions?: string;
+  vinMasked?: string;
+  vinReportUrl?: string;
   photos: CarPhoto[];
-  video?: string;
   description: string;
   options: CarOptionsMap;
   checks: CarCheckItem[];
@@ -85,39 +79,28 @@ export interface Car {
   featured?: boolean;
   hidden?: boolean;
   addedAt: string;
-  tags?: string[];
 }
 
 export interface BrandItem {
   name: string;
   slug: string;
-}
-
-export interface ExpertPartnerItem {
-  id: string;
-  name: string;
-  specialization?: string;
-  contact?: string;
-}
-
-export interface OfferItem {
-  title: string;
-  condition: string;
-  until: string;
-  carSlug: string;
+  iconSlug?: string;
 }
 
 export interface ManagerProfile {
   name: string;
   role: string;
   photo: string;
-  replyMinutes: number | null;
+  phone?: string;
+  telegram?: string;
+  whatsapp?: string;
 }
 
-export interface ProcessStepItem {
-  title: string;
-  text: string;
-  duration: string;
+export interface TeamMember {
+  id: string;
+  name: string;
+  role: string;
+  photo?: string;
 }
 
 export interface FaqEntry {
@@ -125,62 +108,51 @@ export interface FaqEntry {
   a: string;
 }
 
-export interface ReviewItem {
-  author: string;
-  carTitle: string;
-  date: string;
-  text: string;
-}
-
-export interface SalonPhotoItem {
-  src: string;
-  caption: string;
-  isPlaceholder: boolean;
-}
-
-export interface AboutPrinciple {
-  title: string;
-  description: string;
-  example: string;
-}
-
 export interface AboutData {
-  story: string[];
-  principles: AboutPrinciple[];
-  salonPhotos: SalonPhotoItem[];
+  lead: string;
+  howWeWork: string[];
+  salonPhotos: Array<{ src: string; alt: string }>;
 }
 
-export interface SocialLinkItem {
+export interface WorkScheduleDay {
+  day: number; // 0 = Sun, 1 = Mon ... 6 = Sat
   label: string;
-  href: string;
+  shortLabel: string;
+  open: string; // "10:00"
+  close: string; // "21:00"
+  closed: boolean;
 }
 
-export interface CompanyConfig {
+export interface BlockedSlot {
+  id: string;
+  date: string; // "YYYY-MM-DD"
+  start: string; // "14:00"
+  end: string; // "15:00"
+  reason?: string;
+}
+
+export type LeadStatus = 'Новая' | 'В работе' | 'Закрыта';
+export type LeadKind = 'testdrive' | 'view' | 'credit' | 'tradein' | 'request';
+
+export interface LeadRecord {
+  id: string;
+  type: LeadKind;
   name: string;
-  city: string;
   phone: string;
-  phoneHref: string;
-  whatsapp: string;
-  telegram: string;
-  email: string;
-  address: string;
-  workHours: string;
-  parkingInfo: string;
-  socials: SocialLinkItem[];
-  legalName: string;
-  inn: string;
-  ogrn: string;
-}
-
-export interface ServicesToggleConfig {
-  sales: boolean;
-  selection: boolean;
-  tradeIn: boolean;
-  commission: boolean;
-  customOrder: boolean;
+  interest: string;
+  carId?: string;
+  carName?: string;
+  date?: string; // "YYYY-MM-DD"
+  time?: string; // "17:30 – 18:00"
+  source: string;
+  status: LeadStatus;
+  createdAt: string;
+  createdAtLabel?: string;
+  photoUrls?: string[];
 }
 
 export interface SiteSettings {
+  salonName: string;
   phoneDisplay: string;
   phoneHref: string;
   whatsappNumber: string;
@@ -188,16 +160,19 @@ export interface SiteSettings {
   address: string;
   hours: string;
   email: string;
+  heroTitle: string;
   heroPhoto: string;
-  creditRatePercent?: number;
+  creditRatePercent: number;
+  legalName: string;
+  inn: string;
+  ogrn: string;
+  testdriveNote: string;
+  brandColor: string;
+  metrikaId: string;
 }
 
-export interface LeadModalPayload {
-  type?: 'booking' | 'request' | 'trade_in' | 'credit';
-  title?: string;
-  subtitle?: string;
-  interest?: string;
-  slot?: string;
-  withExpert?: ExpertSelectionMode;
+export interface ViewingBookingPayload {
+  mode?: 'testdrive' | 'view';
   car?: Car;
+  note?: string;
 }

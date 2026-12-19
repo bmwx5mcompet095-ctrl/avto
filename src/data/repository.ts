@@ -1,76 +1,275 @@
-import { cars as localCars } from './cars';
-import { SITE_CONFIG, SiteConfig } from './config';
-import { Car, ExpertSelectionMode } from '../types/car';
-import { getCarBrandSlug, getCarSlug } from '../utils/format';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
+import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { db, handleFirestoreError, OperationType, storage } from '../firebase';
+import {
+  BlockedSlot,
+  Car,
+  LeadKind,
+  LeadRecord,
+  LeadStatus,
+  SiteSettings,
+  WorkScheduleDay,
+} from '../types/car';
+import { resizeImageFile } from '../utils/format';
 
-export interface LeadRecordPayload {
-  type: 'booking' | 'request' | 'trade_in' | 'credit';
-  sku: string;
-  slot: string;
-  withExpert: ExpertSelectionMode | string;
-  partnerExpertName?: string;
-  phone: string;
+export interface CreateLeadInput {
+  type: LeadKind;
   name: string;
-  page: string;
-  utm: Record<string, string>;
-  interest?: string;
+  phone: string;
+  interest: string;
+  carId?: string;
   carName?: string;
-  createdAt: string;
+  date?: string;
+  time?: string;
+  source: string;
+  photoUrls?: string[];
 }
 
-export interface CatalogRepository {
-  getAllCars: () => Car[];
-  getInStockCars: () => Car[];
-  getCarByRoute: (params: { id?: string; brand?: string; slug?: string }) => Car | undefined;
-  getSiteConfig: () => SiteConfig;
-  saveLead: (payload: LeadRecordPayload) => Promise<void>;
+function makeSafeId(prefix: string): string {
+  const ts = Date.now().toString(36);
+  const rand = Math.random().toString(36).slice(2, 8);
+  return `${prefix}-${ts}-${rand}`;
 }
 
-/**
- * Единый слой доступа к данным (готов к переключению на Supabase без переписывания интерфейса).
- */
-export const catalogRepository: CatalogRepository = {
-  getAllCars(): Car[] {
-    return localCars.filter((car) => !car.hidden);
-  },
-
-  getInStockCars(): Car[] {
-    return this.getAllCars().filter(
-      (car) => car.status === 'in_stock' || car.status === 'reserved'
+export async function fetchPublicVehicles(): Promise<Car[]> {
+  const path = 'vehicles';
+  try {
+    const q = query(
+      collection(db, path),
+      where('status', 'in', ['in_stock', 'reserved', 'order', 'sold']),
+      limit(150)
     );
-  },
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as Car);
+  } catch (error) {
+    console.warn('[Firestore] Vehicles read fallback to local seed:', error);
+    return [];
+  }
+}
 
-  getCarByRoute({ id, brand, slug }): Car | undefined {
-    const visible = this.getAllCars();
-    if (id) return visible.find((c) => c.id === id);
-    if (brand && slug) {
-      return visible.find(
-        (c) =>
-          (getCarBrandSlug(c) === brand && getCarSlug(c) === slug) ||
-          c.slug === slug
-      );
-    }
-    return undefined;
-  },
+export async function fetchAllVehiclesAdmin(): Promise<Car[]> {
+  const path = 'vehicles';
+  try {
+    const q = query(collection(db, path), limit(250));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as Car);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
 
-  getSiteConfig(): SiteConfig {
-    return SITE_CONFIG;
-  },
+export async function saveVehicleAdmin(car: Car): Promise<void> {
+  const path = `vehicles/${car.id}`;
+  try {
+    const clean: Car = {
+      ...car,
+      id: car.id.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 128),
+      brand: car.brand.trim().slice(0, 64),
+      model: car.model.trim().slice(0, 80),
+      title: car.title.trim().slice(0, 160),
+      color: (car.color || 'Не указан').trim().slice(0, 80),
+      description: (car.description || '').trim().slice(0, 1000),
+      photos: (car.photos || []).slice(0, 20),
+    };
+    await setDoc(doc(db, 'vehicles', clean.id), clean);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
 
-  async saveLead(payload: LeadRecordPayload): Promise<void> {
-    const webhookUrl = SITE_CONFIG.leadWebhookUrl.trim();
-    if (webhookUrl) {
-      const res = await fetch(webhookUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) {
-        throw new Error(`Webhook responded with ${res.status}`);
-      }
-      return;
-    }
+export async function deleteVehicleAdmin(carId: string): Promise<void> {
+  const path = `vehicles/${carId}`;
+  try {
+    await deleteDoc(doc(db, 'vehicles', carId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
 
-    console.log('[Prestige Motors Lead]', payload);
-  },
-};
+export async function createLead(input: CreateLeadInput): Promise<string> {
+  const id = makeSafeId('lead');
+  const path = `leads/${id}`;
+  const createdAtLabel = new Intl.DateTimeFormat('ru-RU', {
+    timeZone: 'Europe/Moscow',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date());
+
+  const payload: Record<string, unknown> = {
+    type: input.type,
+    name: input.name.trim().slice(0, 80),
+    phone: input.phone.trim().slice(0, 32),
+    interest: input.interest.trim().slice(0, 500),
+    source: input.source.trim().slice(0, 80),
+    status: 'Новая' as LeadStatus,
+    createdAt: serverTimestamp(),
+    createdAtLabel,
+  };
+  if (input.carId) payload.carId = input.carId.slice(0, 128);
+  if (input.carName) payload.carName = input.carName.slice(0, 160);
+  if (input.date) payload.date = input.date.slice(0, 20);
+  if (input.time) payload.time = input.time.slice(0, 40);
+  if (Array.isArray(input.photoUrls) && input.photoUrls.length > 0) {
+    payload.photoUrls = input.photoUrls.slice(0, 5);
+  }
+
+  try {
+    await setDoc(doc(db, 'leads', id), payload);
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function fetchLeadsAdmin(): Promise<LeadRecord[]> {
+  const path = 'leads';
+  try {
+    const q = query(collection(db, path), orderBy('createdAt', 'desc'), limit(200));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data() as Record<string, unknown>;
+      const rawTs = data.createdAt as { toDate?: () => Date } | string | undefined;
+      const iso =
+        rawTs && typeof rawTs === 'object' && typeof rawTs.toDate === 'function'
+          ? rawTs.toDate().toISOString()
+          : typeof rawTs === 'string'
+            ? rawTs
+            : '';
+      return {
+        id: d.id,
+        type: (data.type as LeadKind) || 'request',
+        name: String(data.name || ''),
+        phone: String(data.phone || ''),
+        interest: String(data.interest || ''),
+        carId: data.carId ? String(data.carId) : undefined,
+        carName: data.carName ? String(data.carName) : undefined,
+        date: data.date ? String(data.date) : undefined,
+        time: data.time ? String(data.time) : undefined,
+        source: String(data.source || ''),
+        status: (data.status as LeadStatus) || 'Новая',
+        createdAt: iso,
+        createdAtLabel: data.createdAtLabel ? String(data.createdAtLabel) : undefined,
+        photoUrls: Array.isArray(data.photoUrls) ? (data.photoUrls as string[]) : undefined,
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function updateLeadStatusAdmin(id: string, status: LeadStatus): Promise<void> {
+  const path = `leads/${id}`;
+  try {
+    await updateDoc(doc(db, 'leads', id), { status });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteLeadAdmin(id: string): Promise<void> {
+  const path = `leads/${id}`;
+  try {
+    await deleteDoc(doc(db, 'leads', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function fetchBlockedSlots(): Promise<BlockedSlot[]> {
+  const path = 'blockedSlots';
+  try {
+    const snap = await getDocs(query(collection(db, path), limit(200)));
+    return snap.docs.map((d) => d.data() as BlockedSlot);
+  } catch {
+    return [];
+  }
+}
+
+export async function saveBlockedSlotAdmin(slot: Omit<BlockedSlot, 'id'> & { id?: string }): Promise<BlockedSlot> {
+  const id = slot.id || makeSafeId('slot');
+  const clean: BlockedSlot = {
+    id,
+    date: slot.date,
+    start: slot.start,
+    end: slot.end,
+    ...(slot.reason ? { reason: slot.reason.trim().slice(0, 120) } : {}),
+  };
+  try {
+    await setDoc(doc(db, 'blockedSlots', id), clean);
+    return clean;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `blockedSlots/${id}`);
+  }
+}
+
+export async function deleteBlockedSlotAdmin(id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'blockedSlots', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `blockedSlots/${id}`);
+  }
+}
+
+export async function fetchSiteSettings(): Promise<Partial<SiteSettings> | null> {
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'site'));
+    return snap.exists() ? (snap.data() as Partial<SiteSettings>) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveSiteSettingsAdmin(settings: SiteSettings): Promise<void> {
+  try {
+    await setDoc(doc(db, 'settings', 'site'), settings);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'settings/site');
+  }
+}
+
+export async function fetchWorkSchedule(): Promise<WorkScheduleDay[] | null> {
+  try {
+    const snap = await getDoc(doc(db, 'schedule', 'work'));
+    if (!snap.exists()) return null;
+    const data = snap.data() as { days?: WorkScheduleDay[] };
+    return Array.isArray(data.days) && data.days.length === 7 ? data.days : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveWorkScheduleAdmin(days: WorkScheduleDay[]): Promise<void> {
+  try {
+    await setDoc(doc(db, 'schedule', 'work'), { days });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'schedule/work');
+  }
+}
+
+export async function uploadResizedImage(
+  folder: string,
+  file: File,
+  maxSide = 1600
+): Promise<string> {
+  const blob = await resizeImageFile(file, maxSide, 0.85);
+  const safeName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const storageRef = ref(storage, `${folder}/${safeName}`);
+  await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
+  return getDownloadURL(storageRef);
+}

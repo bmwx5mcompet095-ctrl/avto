@@ -1,21 +1,12 @@
-import carBritishSuvImg from '../assets/images/car_british_suv_1797256424560.jpg';
-import carExecutiveTourerImg from '../assets/images/car_executive_tourer_1797256425106.jpg';
-import carLuxurySedanImg from '../assets/images/car_luxury_sedan_1797256424684.jpg';
-import carPerformanceSuvImg from '../assets/images/car_performance_suv_1797256425704.jpg';
-import carSportCoupeImg from '../assets/images/car_sport_coupe_1797256426191.jpg';
 import { Car, CarPhoto, FuelType } from '../types/car';
 import { slugifyPart } from '../utils/format';
 
-type RawCarSeed = Omit<
-  Car,
-  'slug' | 'brandSlug' | 'title' | 'trim' | 'fuel' | 'priceIncludes' | 'priceExcludes' | 'priceHistory'
-> & {
+type RawCarSeed = Omit<Car, "slug" | "brandSlug" | "title" | "trim" | "fuel" | "priceHistory"> & {
   trim?: string;
   fuel?: FuelType;
-  priceIncludes?: string;
-  priceExcludes?: string;
-  priceHistory?: Car['priceHistory'];
+  priceHistory?: Car["priceHistory"];
 };
+
 
 function inferFuel(engine: string): FuelType {
   const lower = engine.toLowerCase();
@@ -25,62 +16,25 @@ function inferFuel(engine: string): FuelType {
   return 'Бензин';
 }
 
-function buildDefaultPriceHistory(seed: RawCarSeed): Car['priceHistory'] {
-  if (seed.priceHistory && seed.priceHistory.length > 0) {
-    return seed.priceHistory;
-  }
-  const latestDate = seed.checks[0]?.date || '14.12';
-  const baseDate = new Date(seed.addedAt);
-  const formattedStart = Number.isFinite(baseDate.getTime())
-    ? `${String(baseDate.getDate()).padStart(2, '0')}.${String(baseDate.getMonth() + 1).padStart(2, '0')}`
-    : '01.05';
-
-  if (seed.priceOld && seed.priceOld > seed.price) {
-    return [
-      { date: formattedStart, price: seed.priceOld },
-      { date: latestDate, price: seed.price },
-    ];
-  }
-
-  return [
-    { date: formattedStart, price: seed.price },
-    { date: latestDate, price: seed.price },
-  ];
-}
 
 function buildCar(seed: RawCarSeed): Car {
-  const defaultIncludes =
-    seed.status === 'order'
-      ? 'Стоимость выкупа, крытая доставка, таможенная пошлина, коммерческий утильсбор, ЭПТС'
-      : 'Автомобиль, действующий ЭПТС, договор купли-продажи, время на независимую экспертизу';
-  const defaultExcludes = 'Полис ОСАГО/КАСКО и госпошлина при регистрации в ГИБДД';
-
-  const firstRealPhoto = seed.photos.find((p) => !p.isPlaceholder)?.src;
-  const resolvedHeroPhoto = seed.heroPhoto || firstRealPhoto;
-
+  const ptsNote = seed.checks.find((c) => c.key === "pts")?.note || "";
+  const serviceNote = seed.checks.find((c) => c.key === "service")?.note || "";
+  const legalNote = seed.checks.find((c) => c.key === "legal")?.note || "";
+  const bodyNote = seed.checks.find((c) => c.key === "body")?.note || "";
   return {
     ...seed,
-    trim: seed.trim || seed.generation || '',
+    trim: seed.trim || seed.generation || "",
     fuel: seed.fuel || inferFuel(seed.engine),
-    tint: seed.tint || '#5A626D',
-    heroMode: seed.heroMode || (resolvedHeroPhoto ? 'photo' : 'studio'),
-    heroTone: seed.heroTone || 'dark',
-    heroPhoto: resolvedHeroPhoto,
-    heroFocus: seed.heroFocus || { x: 50, y: 62 },
     hidden: seed.hidden ?? false,
     brandSlug: slugifyPart(seed.brand),
-    slug: slugifyPart(
-      `${seed.model}-${seed.year}-${seed.id.split('-').slice(-2, -1)[0] || seed.id}`
-    ),
+    slug: slugifyPart(`${seed.model}-${seed.year}-${seed.id.split("-").slice(-2, -1)[0] || seed.id}`),
     title: `${seed.brand} ${seed.model} ${seed.generation}`.trim(),
-    priceIncludes: seed.priceIncludes || defaultIncludes,
-    priceExcludes: seed.priceExcludes || defaultExcludes,
-    priceHistory: buildDefaultPriceHistory(seed),
-    priceBasis:
-      seed.priceBasis ||
-      (seed.status === 'order'
-        ? 'Расчёт сложен из цены выкупа на площадке, подтверждённой логистики и таможенных ставок на дату публикации.'
-        : 'Цена сформирована по фактическому состоянию, комплектации и среднему предложению аналогичных экземпляров без торга.'),
+    priceHistory: Array.isArray(seed.priceHistory) && seed.priceHistory.length >= 3 ? seed.priceHistory : [],
+    ptsType: seed.ptsType || (ptsNote.includes("ЭПТС") ? "ЭПТС" : ptsNote.includes("ПТС") ? "ПТС" : undefined),
+    serviceHistory: seed.serviceHistory || (serviceNote && seed.checks.find((c) => c.key === "service")?.status === "ok" ? serviceNote : undefined),
+    restrictions: seed.restrictions || (legalNote && seed.checks.find((c) => c.key === "legal")?.status === "ok" ? legalNote : undefined),
+    accidents: seed.accidents || (bodyNote && seed.checks.find((c) => c.key === "body")?.status === "ok" ? bodyNote : undefined),
   };
 }
 
@@ -88,9 +42,7 @@ function realPhotos(urls: string[]): CarPhoto[] {
   return urls.map((src) => ({ src, isPlaceholder: false }));
 }
 
-function samplePhoto(src: string): CarPhoto[] {
-  return [{ src, isPlaceholder: true }];
-}
+
 
 const seeds: RawCarSeed[] = [
   {
@@ -109,15 +61,10 @@ const seeds: RawCarSeed[] = [
     drive: 'Полный',
     bodyType: 'Купе',
     color: 'Dravit Grey',
-    tint: '#5A626D',
     owners: 1,
-    heroMode: 'photo',
-    heroTone: 'light',
-    heroPhoto: '/assets/aistudio/IMG_8963_2de83eda.jpeg',
-    heroFocus: { x: 50, y: 65 },
     photos: realPhotos([
-      '/assets/aistudio/IMG_8963_2de83eda.jpeg',
       '/assets/aistudio/IMG_8964_a9cfcc63.jpeg',
+      '/assets/aistudio/IMG_8963_2de83eda.jpeg',
       '/assets/aistudio/IMG_8966_a61d1d7a.jpeg',
       '/assets/aistudio/IMG_8965_b4b1eecc.jpeg',
     ]),
@@ -137,8 +84,7 @@ const seeds: RawCarSeed[] = [
     status: 'in_stock',
     featured: true,
     addedAt: '2025-05-18T14:30:00Z',
-    tags: ['Новое поступление'],
-  },
+    },
   {
     id: 'bmw-m4-g82-green-2023',
     sku: 'PM-0413',
@@ -156,15 +102,10 @@ const seeds: RawCarSeed[] = [
     drive: 'Полный',
     bodyType: 'Купе',
     color: 'Isle of Man Green',
-    tint: '#1B5E4A',
     owners: 1,
-    heroMode: 'photo',
-    heroTone: 'dark',
-    heroPhoto: '/assets/aistudio/IMG_8960_05a71708.jpeg',
-    heroFocus: { x: 50, y: 68 },
     photos: realPhotos([
-      '/assets/aistudio/IMG_8960_05a71708.jpeg',
       '/assets/aistudio/IMG_8962_b982eaf5.jpeg',
+      '/assets/aistudio/IMG_8960_05a71708.jpeg',
       '/assets/aistudio/IMG_8961_860128c6.jpeg',
     ]),
     description:
@@ -183,8 +124,7 @@ const seeds: RawCarSeed[] = [
     status: 'in_stock',
     featured: true,
     addedAt: '2025-05-17T11:00:00Z',
-    tags: ['Цена снижена'],
-  },
+    },
   {
     id: 'porsche-panamera-971-2022',
     sku: 'PM-0414',
@@ -202,15 +142,10 @@ const seeds: RawCarSeed[] = [
     drive: 'Полный',
     bodyType: 'Лифтбек',
     color: 'Carrara White',
-    tint: '#7A8594',
     owners: 1,
-    heroMode: 'photo',
-    heroTone: 'light',
-    heroPhoto: '/assets/aistudio/IMG_8968_58deecd3.jpeg',
-    heroFocus: { x: 50, y: 60 },
     photos: realPhotos([
-      '/assets/aistudio/IMG_8968_58deecd3.jpeg',
       '/assets/aistudio/IMG_8970_05a28a08.jpeg',
+      '/assets/aistudio/IMG_8968_58deecd3.jpeg',
       '/assets/aistudio/IMG_8971_21bdf8d9.jpeg',
       '/assets/aistudio/IMG_8969_172a6699.jpeg',
     ]),
@@ -230,8 +165,7 @@ const seeds: RawCarSeed[] = [
     status: 'in_stock',
     featured: true,
     addedAt: '2025-05-16T09:15:00Z',
-    tags: ['Новое поступление'],
-  },
+    },
   {
     id: 'bmw-m5-g90-2025',
     sku: 'PM-0415',
@@ -248,9 +182,8 @@ const seeds: RawCarSeed[] = [
     drive: 'Полный',
     bodyType: 'Седан',
     color: 'Frozen Deep Grey',
-    tint: '#4B5563',
     owners: 1,
-    photos: samplePhoto(carExecutiveTourerImg),
+    photos: [],
     description:
       'BMW M5 (G90) 2025 года, пробег 1 200 км. Гибрид 727 л.с., карбон-керамические тормоза, коммерческий утильсбор уплачен.',
     options: {
@@ -267,8 +200,7 @@ const seeds: RawCarSeed[] = [
     status: 'in_stock',
     featured: false,
     addedAt: '2025-05-15T16:00:00Z',
-    tags: ['Новое поступление'],
-  },
+    },
   {
     id: 'mercedes-g63-w463-2024',
     sku: 'PM-0416',
@@ -285,9 +217,8 @@ const seeds: RawCarSeed[] = [
     drive: 'Полный',
     bodyType: 'Внедорожник',
     color: 'Night Black Magno',
-    tint: '#2D343F',
     owners: 1,
-    photos: samplePhoto(carPerformanceSuvImg),
+    photos: [],
     description:
       'Mercedes-AMG G 63 2024 года, пробег 2 400 км, один владелец. Матовый цвет Night Black Magno, пакет Night II, кузов в защитной плёнке.',
     options: {
@@ -303,8 +234,7 @@ const seeds: RawCarSeed[] = [
     ],
     status: 'in_stock',
     addedAt: '2025-05-14T12:40:00Z',
-    tags: ['Новое поступление'],
-  },
+    },
   {
     id: 'porsche-911-carrera-s-992-2023',
     sku: 'PM-0417',
@@ -321,9 +251,8 @@ const seeds: RawCarSeed[] = [
     drive: 'Задний',
     bodyType: 'Купе',
     color: 'Agate Grey',
-    tint: '#666E78',
     owners: 1,
-    photos: samplePhoto(carSportCoupeImg),
+    photos: [],
     description:
       'Porsche 911 Carrera S (992) 2023 года, пробег 6 400 км. Пакет Sport Chrono, подъём передней оси Front Lift, керамические тормоза PCCB.',
     options: {
@@ -356,9 +285,8 @@ const seeds: RawCarSeed[] = [
     drive: 'Полный',
     bodyType: 'Седан',
     color: 'Obsidian Black',
-    tint: '#2A303B',
     owners: 1,
-    photos: samplePhoto(carLuxurySedanImg),
+    photos: [],
     description:
       'Mercedes-Maybach S 580 2024 года, пробег 3 200 км. Четырёхместный салон First Class, подвеска E-ACTIVE, электропривод дверей.',
     options: {
@@ -391,9 +319,8 @@ const seeds: RawCarSeed[] = [
     drive: 'Полный',
     bodyType: 'Внедорожник',
     color: 'Charente Grey',
-    tint: '#7A766E',
     owners: 1,
-    photos: samplePhoto(carBritishSuvImg),
+    photos: [],
     description:
       'Range Rover Autobiography LWB 2024 года, пробег 4 100 км. Длинная база, подруливающая задняя ось, выдвижные подножки.',
     options: {
@@ -404,7 +331,7 @@ const seeds: RawCarSeed[] = [
     checks: [
       { key: 'pts', status: 'ok', date: '08.12', note: '1 владелец в РФ, коммерческий утильсбор уплачен.' },
       { key: 'service', status: 'ok', date: '08.12', note: 'Полная электронная диагностика шасси без замечаний.' },
-      { key: 'legal', status: 'ok', date: '08.12', note: 'Проверено 08.12, ограничений нет.' },
+      { key: 'legal', status: 'ok', date: '08.12', note: 'Ограничений не выявлено.' },
       { key: 'body', status: 'ok', date: '08.12', note: 'Алюминиевые панели без ремонта и замены.' },
     ],
     status: 'in_stock',
@@ -426,7 +353,6 @@ const seeds: RawCarSeed[] = [
     drive: 'Полный',
     bodyType: 'Купе-кроссовер',
     color: 'Black Sapphire',
-    tint: '#343B46',
     owners: 1,
     photos: [],
     description:
@@ -461,7 +387,6 @@ const seeds: RawCarSeed[] = [
     drive: 'Полный',
     bodyType: 'Купе-кроссовер',
     color: 'Arctic Grey',
-    tint: '#6C7A89',
     owners: 1,
     photos: [],
     description:
@@ -496,7 +421,6 @@ const seeds: RawCarSeed[] = [
     drive: 'Полный',
     bodyType: 'Внедорожник',
     color: 'Mythos Black',
-    tint: '#323842',
     owners: 1,
     photos: [],
     description:
@@ -531,7 +455,6 @@ const seeds: RawCarSeed[] = [
     drive: 'Полный',
     bodyType: 'Лифтбек',
     color: 'Graphite Grey Magno',
-    tint: '#525963',
     owners: 1,
     photos: [],
     description:
@@ -566,7 +489,6 @@ const seeds: RawCarSeed[] = [
     drive: 'Полный',
     bodyType: 'Лифтбек',
     color: 'Daytona Grey',
-    tint: '#616872',
     owners: 1,
     photos: [],
     description:
@@ -601,7 +523,6 @@ const seeds: RawCarSeed[] = [
     drive: 'Полный',
     bodyType: 'Купе',
     color: 'Onyx Metallic',
-    tint: '#3B424D',
     owners: 1,
     photos: [],
     description:
@@ -619,8 +540,7 @@ const seeds: RawCarSeed[] = [
     ],
     status: 'reserved',
     addedAt: '2025-05-04T15:00:00Z',
-    tags: ['Бронь'],
-  },
+    },
   {
     id: 'bentley-flying-spur-2023',
     sku: 'PM-0426',
@@ -637,7 +557,6 @@ const seeds: RawCarSeed[] = [
     drive: 'Полный',
     bodyType: 'Седан',
     color: 'Anthracite',
-    tint: '#555C65',
     owners: 1,
     photos: [],
     description:
@@ -672,7 +591,6 @@ const seeds: RawCarSeed[] = [
     drive: 'Полный',
     bodyType: 'Внедорожник',
     color: 'Nero Noctis',
-    tint: '#2E343E',
     owners: 1,
     photos: [],
     description:
@@ -707,7 +625,6 @@ const seeds: RawCarSeed[] = [
     drive: 'Задний',
     bodyType: 'Купе',
     color: 'Grigio Titanio',
-    tint: '#7A838E',
     owners: 1,
     photos: [],
     description:
@@ -742,7 +659,6 @@ const seeds: RawCarSeed[] = [
     drive: 'Полный',
     bodyType: 'Внедорожник',
     color: 'Graphite Black',
-    tint: '#3D444E',
     owners: 1,
     photos: [],
     description:
@@ -777,7 +693,6 @@ const seeds: RawCarSeed[] = [
     drive: 'Задний',
     bodyType: 'Купе',
     color: 'Xenon Grey',
-    tint: '#7A828D',
     owners: 1,
     photos: [],
     description:

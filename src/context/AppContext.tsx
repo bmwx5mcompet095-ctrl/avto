@@ -6,156 +6,178 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import { SITE_CONFIG, defaultSiteSettings, getUnfilledConfigKeys } from '../data/config';
-import { catalogRepository } from '../data/repository';
-import { Car, ExpertSelectionMode, HeroTone, LeadModalPayload, SiteSettings } from '../types/car';
-import { trackEvent } from '../utils/analytics';
-import { captureUtmToSession, getStoredUtm } from '../utils/format';
+import { onAuthStateChanged, User } from 'firebase/auth';
+import { cars as seedCars } from '../data/cars';
+import {
+  BRAND_COLOR,
+  defaultSiteSettings,
+  getScheduleLabel,
+  SCHEDULE,
+} from '../data/config';
+import {
+  createLead,
+  CreateLeadInput,
+  fetchBlockedSlots,
+  fetchPublicVehicles,
+  fetchSiteSettings,
+  fetchWorkSchedule,
+} from '../data/repository';
+import { auth, testConnection } from '../firebase';
+import {
+  BlockedSlot,
+  Car,
+  SiteSettings,
+  ViewingBookingPayload,
+  WorkScheduleDay,
+} from '../types/car';
 
-const FAVORITES_STORAGE_KEY = 'prestige_favorites_v3';
-const VIEWED_STORAGE_KEY = 'prestige_viewed_v1';
+const FAVORITES_STORAGE_KEY = 'prestige_favorites_v4';
+const COMPARE_STORAGE_KEY = 'prestige_compare_v1';
 
-function readIdListFromStorage(key: string, maxItems?: number): string[] {
+function readIdList(key: string, maxItems?: number): string[] {
   try {
     const raw = window.localStorage.getItem(key);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    const cleaned = parsed.filter((item): item is string => typeof item === 'string' && item.length > 0);
+    const cleaned = parsed.filter((x): x is string => typeof x === 'string' && x.length > 0);
     return typeof maxItems === 'number' ? cleaned.slice(0, maxItems) : cleaned;
   } catch {
     return [];
   }
 }
 
-function writeIdListToStorage(key: string, ids: string[]): void {
+function writeIdList(key: string, ids: string[]): void {
   try {
     window.localStorage.setItem(key, JSON.stringify(ids));
   } catch {
-    // Ignore storage errors in private browsing mode
+    // Ignore storage quota / private mode
   }
 }
 
-export interface SubmitLeadInput {
-  type: 'booking' | 'request' | 'trade_in' | 'credit';
-  sku?: string;
-  slot?: string;
-  withExpert?: ExpertSelectionMode | string;
-  partnerExpertName?: string;
-  phone: string;
-  name?: string;
-  page?: string;
-  interest?: string;
-  carName?: string;
-}
-
 interface AppContextValue {
-  isCatalogLoading: boolean;
+  authReady: boolean;
+  user: User | null;
+  allCars: Car[];
   publicCars: Car[];
   inStockCars: Car[];
+  orderCars: Car[];
   inStockCount: number;
   siteSettings: SiteSettings;
-  submitLead: (input: SubmitLeadInput) => Promise<void>;
+  schedule: WorkScheduleDay[];
+  blockedSlots: BlockedSlot[];
+  refreshCatalog: () => Promise<void>;
+  refreshScheduleAndSlots: () => Promise<void>;
+  submitLead: (input: CreateLeadInput) => Promise<string>;
   favorites: string[];
   favoriteCars: Car[];
   toggleFavorite: (carId: string) => void;
   isFavorite: (carId: string) => boolean;
-  viewedIds: string[];
-  viewedCars: Car[];
-  markCarViewed: (carId: string) => void;
-  favoritesOpen: boolean;
-  setFavoritesOpen: (open: boolean) => void;
-  leadModalOpen: boolean;
-  leadPayload: LeadModalPayload;
-  openLeadModal: (payload?: LeadModalPayload) => void;
-  closeLeadModal: () => void;
-  heroHeaderTone: HeroTone;
-  setHeroHeaderTone: (tone: HeroTone) => void;
+  compareIds: string[];
+  compareCars: Car[];
+  toggleCompare: (carId: string) => void;
+  clearCompare: () => void;
+  isCompared: (carId: string) => boolean;
+  bookingOpen: boolean;
+  bookingPayload: ViewingBookingPayload;
+  openBooking: (payload?: ViewingBookingPayload) => void;
+  closeBooking: () => void;
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [isCatalogLoading] = useState(false);
-  const [carsList] = useState<Car[]>(() => catalogRepository.getAllCars());
-  const [siteSettings] = useState<SiteSettings>(defaultSiteSettings);
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
 
-  const [favorites, setFavorites] = useState<string[]>(() =>
-    readIdListFromStorage(FAVORITES_STORAGE_KEY)
-  );
-  const [viewedIds, setViewedIds] = useState<string[]>(() =>
-    readIdListFromStorage(VIEWED_STORAGE_KEY, 4)
-  );
+  const [carsList, setCarsList] = useState<Car[]>(seedCars);
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(defaultSiteSettings);
+  const [schedule, setSchedule] = useState<WorkScheduleDay[]>(SCHEDULE);
+  const [blockedSlots, setBlockedSlots] = useState<BlockedSlot[]>([]);
 
-  const [favoritesOpen, setFavoritesOpen] = useState(false);
-  const [leadModalOpen, setLeadModalOpen] = useState(false);
-  const [leadPayload, setLeadPayload] = useState<LeadModalPayload>({});
-  const [heroHeaderTone, setHeroHeaderTone] = useState<HeroTone>('light');
+  const [favorites, setFavorites] = useState<string[]>(() => readIdList(FAVORITES_STORAGE_KEY));
+  const [compareIds, setCompareIds] = useState<string[]>(() => readIdList(COMPARE_STORAGE_KEY, 3));
+
+  const [bookingOpen, setBookingOpen] = useState(false);
+  const [bookingPayload, setBookingPayload] = useState<ViewingBookingPayload>({});
 
   useEffect(() => {
-    captureUtmToSession();
-    const unfilled = getUnfilledConfigKeys();
-    if (unfilled.length > 0) {
-      console.info(
-        '[Prestige Motors] Незаполненные поля в data/config.ts (блоки скрыты):',
-        unfilled
-      );
+    void testConnection();
+    const unsub = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+      setAuthReady(true);
+    });
+    return unsub;
+  }, []);
+
+  const refreshCatalog = useCallback(async () => {
+    const [remoteCars, remoteSettings] = await Promise.all([
+      fetchPublicVehicles(),
+      fetchSiteSettings(),
+    ]);
+    if (remoteCars.length > 0) {
+      setCarsList(remoteCars);
+    }
+    if (remoteSettings) {
+      setSiteSettings((prev) => ({
+        ...prev,
+        ...remoteSettings,
+      }));
     }
   }, []);
 
+  const refreshScheduleAndSlots = useCallback(async () => {
+    const [remoteSchedule, remoteSlots] = await Promise.all([
+      fetchWorkSchedule(),
+      fetchBlockedSlots(),
+    ]);
+    if (remoteSchedule) {
+      setSchedule(remoteSchedule);
+      setSiteSettings((prev) => ({
+        ...prev,
+        hours: getScheduleLabel(remoteSchedule),
+      }));
+    }
+    setBlockedSlots(remoteSlots);
+  }, []);
+
   useEffect(() => {
-    writeIdListToStorage(FAVORITES_STORAGE_KEY, favorites);
+    void refreshCatalog();
+    void refreshScheduleAndSlots();
+  }, [refreshCatalog, refreshScheduleAndSlots]);
+
+  useEffect(() => {
+    const accent = siteSettings.brandColor || BRAND_COLOR;
+    document.documentElement.style.setProperty('--accent', accent);
+  }, [siteSettings.brandColor]);
+
+  useEffect(() => {
+    writeIdList(FAVORITES_STORAGE_KEY, favorites);
   }, [favorites]);
 
   useEffect(() => {
-    writeIdListToStorage(VIEWED_STORAGE_KEY, viewedIds);
-  }, [viewedIds]);
+    writeIdList(COMPARE_STORAGE_KEY, compareIds);
+  }, [compareIds]);
 
-  const publicCars = useMemo(() => carsList.filter((c) => !c.hidden), [carsList]);
+  const publicCars = useMemo(
+    () => carsList.filter((c) => !c.hidden && c.status !== 'hidden' && c.status !== 'sold'),
+    [carsList]
+  );
 
   const inStockCars = useMemo(
     () => publicCars.filter((c) => c.status === 'in_stock' || c.status === 'reserved'),
     [publicCars]
   );
 
+  const orderCars = useMemo(
+    () => publicCars.filter((c) => c.status === 'order'),
+    [publicCars]
+  );
+
   const inStockCount = inStockCars.length;
 
-  const submitLead = useCallback(async (input: SubmitLeadInput) => {
-    const utm = getStoredUtm();
-    const page =
-      input.page ?? (typeof window !== 'undefined' ? window.location.pathname : '/');
-
-    const payload = {
-      type: input.type,
-      sku: input.sku || '',
-      slot: input.slot || '',
-      withExpert: input.withExpert || 'alone',
-      partnerExpertName: input.partnerExpertName || '',
-      phone: input.phone,
-      name: input.name || '',
-      page,
-      utm,
-      interest: input.interest || '',
-      carName: input.carName || '',
-      createdAt: new Date().toISOString(),
-    };
-
-    await catalogRepository.saveLead(payload);
-
-    if (input.type === 'booking') {
-      trackEvent('submit_booking', {
-        sku: input.sku,
-        slot: input.slot,
-        withExpert: String(payload.withExpert),
-        page,
-      });
-    } else {
-      trackEvent('submit_request', {
-        type: input.type,
-        sku: input.sku,
-        page,
-      });
-    }
+  const submitLead = useCallback(async (input: CreateLeadInput) => {
+    return createLead(input);
   }, []);
 
   const toggleFavorite = useCallback((carId: string) => {
@@ -164,88 +186,94 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   }, []);
 
-  const isFavorite = useCallback(
-    (carId: string) => favorites.includes(carId),
-    [favorites]
-  );
+  const isFavorite = useCallback((carId: string) => favorites.includes(carId), [favorites]);
 
   const favoriteCars = useMemo(
-    () => publicCars.filter((car) => favorites.includes(car.id)),
+    () => publicCars.filter((c) => favorites.includes(c.id)),
     [publicCars, favorites]
   );
 
-  const markCarViewed = useCallback((carId: string) => {
-    setViewedIds((prev) => {
-      const next = [carId, ...prev.filter((id) => id !== carId)].slice(0, 4);
-      return next;
+  const toggleCompare = useCallback((carId: string) => {
+    setCompareIds((prev) => {
+      if (prev.includes(carId)) return prev.filter((id) => id !== carId);
+      if (prev.length >= 3) return [...prev.slice(1), carId];
+      return [...prev, carId];
     });
   }, []);
 
-  const viewedCars = useMemo(
-    () =>
-      viewedIds
-        .map((id) => publicCars.find((c) => c.id === id))
-        .filter((c): c is Car => Boolean(c)),
-    [publicCars, viewedIds]
+  const clearCompare = useCallback(() => setCompareIds([]), []);
+  const isCompared = useCallback((carId: string) => compareIds.includes(carId), [compareIds]);
+
+  const compareCars = useMemo(
+    () => compareIds.map((id) => publicCars.find((c) => c.id === id)).filter((c): c is Car => Boolean(c)),
+    [publicCars, compareIds]
   );
 
-  const openLeadModal = useCallback((payload?: LeadModalPayload) => {
-    setLeadPayload(payload ?? {});
-    setLeadModalOpen(true);
-    trackEvent('open_booking', {
-      sku: payload?.car?.sku,
-      slot: payload?.slot,
-    });
+  const openBooking = useCallback((payload?: ViewingBookingPayload) => {
+    setBookingPayload(payload ?? {});
+    setBookingOpen(true);
   }, []);
 
-  const closeLeadModal = useCallback(() => {
-    setLeadModalOpen(false);
+  const closeBooking = useCallback(() => {
+    setBookingOpen(false);
   }, []);
 
-  const value = useMemo(
+  const value = useMemo<AppContextValue>(
     () => ({
-      isCatalogLoading,
+      authReady,
+      user,
+      allCars: carsList,
       publicCars,
       inStockCars,
+      orderCars,
       inStockCount,
       siteSettings,
+      schedule,
+      blockedSlots,
+      refreshCatalog,
+      refreshScheduleAndSlots,
       submitLead,
       favorites,
       favoriteCars,
       toggleFavorite,
       isFavorite,
-      viewedIds,
-      viewedCars,
-      markCarViewed,
-      favoritesOpen,
-      setFavoritesOpen,
-      leadModalOpen,
-      leadPayload,
-      openLeadModal,
-      closeLeadModal,
-      heroHeaderTone,
-      setHeroHeaderTone,
+      compareIds,
+      compareCars,
+      toggleCompare,
+      clearCompare,
+      isCompared,
+      bookingOpen,
+      bookingPayload,
+      openBooking,
+      closeBooking,
     }),
     [
-      isCatalogLoading,
+      authReady,
+      user,
+      carsList,
       publicCars,
       inStockCars,
+      orderCars,
       inStockCount,
       siteSettings,
+      schedule,
+      blockedSlots,
+      refreshCatalog,
+      refreshScheduleAndSlots,
       submitLead,
       favorites,
       favoriteCars,
       toggleFavorite,
       isFavorite,
-      viewedIds,
-      viewedCars,
-      markCarViewed,
-      favoritesOpen,
-      leadModalOpen,
-      leadPayload,
-      openLeadModal,
-      closeLeadModal,
-      heroHeaderTone,
+      compareIds,
+      compareCars,
+      toggleCompare,
+      clearCompare,
+      isCompared,
+      bookingOpen,
+      bookingPayload,
+      openBooking,
+      closeBooking,
     ]
   );
 

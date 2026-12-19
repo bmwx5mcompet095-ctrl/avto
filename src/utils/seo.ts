@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { SITE_CONFIG } from '../data/config';
+import { SALON_ADDRESS, SALON_CITY, SALON_EMAIL, SALON_NAME, SALON_PHONE } from '../data/config';
 import { Car } from '../types/car';
 import { getCarUrl } from './format';
 
@@ -32,38 +32,17 @@ export function getAutoDealerSchema(): Record<string, unknown> {
   return {
     '@context': 'https://schema.org',
     '@type': 'AutoDealer',
-    name: SITE_CONFIG.company.name,
+    name: SALON_NAME,
     url: origin,
-    telephone: SITE_CONFIG.company.phone,
-    email: SITE_CONFIG.company.email,
+    telephone: SALON_PHONE,
+    email: SALON_EMAIL,
+    image: `${origin}/salon/hero.jpg`,
     address: {
       '@type': 'PostalAddress',
-      streetAddress: SITE_CONFIG.company.address,
-      addressLocality: SITE_CONFIG.company.city,
+      streetAddress: SALON_ADDRESS,
+      addressLocality: SALON_CITY,
       addressCountry: 'RU',
     },
-    geo: {
-      '@type': 'GeoCoordinates',
-      latitude: SITE_CONFIG.mapCoords.lat,
-      longitude: SITE_CONFIG.mapCoords.lng,
-    },
-    openingHoursSpecification: [
-      {
-        '@type': 'OpeningHoursSpecification',
-        dayOfWeek: [
-          'Monday',
-          'Tuesday',
-          'Wednesday',
-          'Thursday',
-          'Friday',
-          'Saturday',
-          'Sunday',
-        ],
-        opens: '10:00',
-        closes: '21:00',
-      },
-    ],
-    priceRange: '₽₽₽₽',
   };
 }
 
@@ -74,13 +53,16 @@ export function getCarProductSchema(car: Car): Record<string, unknown> {
     in_stock: 'https://schema.org/InStock',
     reserved: 'https://schema.org/LimitedAvailability',
     order: 'https://schema.org/PreOrder',
+    sold: 'https://schema.org/SoldOut',
+    hidden: 'https://schema.org/Discontinued',
   };
+
+  const firstPhoto = car.photos.find((p) => !p.isPlaceholder)?.src;
 
   return {
     '@context': 'https://schema.org',
     '@type': 'Car',
     name: `${car.title}, ${car.year}`,
-    sku: car.sku,
     brand: {
       '@type': 'Brand',
       name: car.brand,
@@ -98,7 +80,7 @@ export function getCarProductSchema(car: Car): Record<string, unknown> {
     driveWheelConfiguration: car.drive,
     numberOfPreviousOwners: car.owners,
     description: car.description,
-    image: car.cutout || car.photos[0]?.src,
+    image: firstPhoto ? (firstPhoto.startsWith('http') ? firstPhoto : `${origin}${firstPhoto}`) : undefined,
     url,
     offers: {
       '@type': 'Offer',
@@ -108,8 +90,8 @@ export function getCarProductSchema(car: Car): Record<string, unknown> {
       url,
       seller: {
         '@type': 'AutoDealer',
-        name: SITE_CONFIG.company.name,
-        address: SITE_CONFIG.company.address,
+        name: SALON_NAME,
+        address: SALON_ADDRESS,
       },
     },
   };
@@ -127,20 +109,19 @@ export function usePageSeo({
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
     const pathname =
       canonicalPath ??
-      (typeof window !== 'undefined'
-        ? `${window.location.pathname}${window.location.hash}`
-        : '/');
+      (typeof window !== 'undefined' ? window.location.pathname : '/');
     const canonicalUrl = `${origin}${pathname.startsWith('/') ? pathname : `/${pathname}`}`;
 
     document.title = title;
     setMetaContent('meta[name="description"]', 'name', 'description', description);
     setMetaContent('meta[property="og:title"]', 'property', 'og:title', title);
     setMetaContent('meta[property="og:description"]', 'property', 'og:description', description);
-    setMetaContent('meta[property="og:site_name"]', 'property', 'og:site_name', SITE_CONFIG.company.name);
+    setMetaContent('meta[property="og:site_name"]', 'property', 'og:site_name', SALON_NAME);
     setMetaContent('meta[property="og:url"]', 'property', 'og:url', canonicalUrl);
 
     if (image) {
       setMetaContent('meta[property="og:image"]', 'property', 'og:image', image);
+      setMetaContent('meta[name="twitter:image"]', 'name', 'twitter:image', image);
     }
 
     setMetaContent('meta[name="twitter:title"]', 'name', 'twitter:title', title);

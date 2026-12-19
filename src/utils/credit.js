@@ -1,6 +1,6 @@
-import { FINANCE_CONFIG, SITE_CONFIG } from '../data/config';
+import { FINANCE_CONFIG, RATE_PERCENT } from '../data/config';
 
-export const DEFAULT_RATE_PERCENT = SITE_CONFIG.creditRate ?? 17.5;
+export const DEFAULT_RATE_PERCENT = RATE_PERCENT;
 export const MIN_DOWN_PERCENT = FINANCE_CONFIG.minDownPercent;
 export const MAX_DOWN_PERCENT = FINANCE_CONFIG.maxDownPercent;
 export const DEFAULT_DOWN_PERCENT = FINANCE_CONFIG.defaultDownPercent;
@@ -11,7 +11,7 @@ export const TERM_OPTIONS = FINANCE_CONFIG.termOptions;
 
 export function getCreditRatePercent(siteSettings) {
   const raw = siteSettings?.creditRatePercent;
-  if (typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 && raw <= 100) {
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0 && raw <= 100) {
     return raw;
   }
   return DEFAULT_RATE_PERCENT;

@@ -11,57 +11,117 @@
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://prestigemotors.ru/pravila</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://prestigemotors.ru/ekspertiza</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://prestigemotors.ru/kredit</loc>
+    <loc>https://prestigemotors.ru/finance</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://prestigemotors.ru/pod-zakaz</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://prestigemotors.ru/trade-in</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://prestigemotors.ru/o-salone</loc>
+    <loc>https://prestigemotors.ru/about</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://prestigemotors.ru/kontakty</loc>
+    <loc>https://prestigemotors.ru/contacts</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://prestigemotors.ru/politika</loc>
+    <loc>https://prestigemotors.ru/privacy</loc>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
-    <loc>https://prestigemotors.ru/catalog/bmw/m4-competition-2023-green</loc>
+    <loc>https://prestigemotors.ru/car/bmw-m4-g82-grey-2023</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://prestigemotors.ru/catalog/bmw/m4-competition-2023-grey</loc>
+    <loc>https://prestigemotors.ru/car/bmw-m4-g82-green-2023</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://prestigemotors.ru/catalog/porsche/panamera-4s-2022-971</loc>
+    <loc>https://prestigemotors.ru/car/porsche-panamera-971-2022</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://prestigemotors.ru/car/bmw-m5-g90-2025</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://prestigemotors.ru/car/mercedes-g63-w463-2024</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://prestigemotors.ru/car/porsche-911-carrera-s-992-2023</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://prestigemotors.ru/car/mercedes-maybach-s580-w223-2024</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://prestigemotors.ru/car/land-rover-range-rover-l460-2024</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://prestigemotors.ru/car/bmw-x6m-f96-2022</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://prestigemotors.ru/car/porsche-cayenne-turbo-gt-2024</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://prestigemotors.ru/car/audi-rs-q8-4m-2024</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://prestigemotors.ru/car/mercedes-amg-gt63s-2023</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://prestigemotors.ru/car/audi-rs7-c8-2024</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://prestigemotors.ru/car/bentley-continental-gt-2023</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://prestigemotors.ru/car/bentley-flying-spur-2023</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://prestigemotors.ru/car/lamborghini-urus-performante-2024</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://prestigemotors.ru/car/ferrari-roma-2023</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://prestigemotors.ru/car/lexus-lx600-2024</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://prestigemotors.ru/car/aston-martin-db12-2024</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>

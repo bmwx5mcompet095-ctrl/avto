@@ -1,268 +1,282 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { FINANCE_CONFIG, SITE_CONFIG, isDataFilled } from '../data/config';
-import { Car } from '../types/car';
+import { DOWN_MIN_PERCENT, FINANCE_CONFIG } from '../data/config';
 import { trackEvent } from '../utils/analytics';
 import {
-  CAR_PRICE_STEP,
-  DEFAULT_DOWN_PERCENT,
-  DEFAULT_TERM_MONTHS,
-  MAX_DOWN_PERCENT,
-  MIN_CAR_PRICE,
-  MIN_DOWN_PERCENT,
-  TERM_OPTIONS,
   calculateCredit,
   formatRatePercent,
   formatWholeRub,
   getCreditRatePercent,
+  MIN_CAR_PRICE,
+  TERM_OPTIONS,
 } from '../utils/credit.js';
-import { buildCarWhatsAppText, buildWhatsAppUrl } from '../utils/format';
-import { Button, Chip, SurfaceMode } from './ui/UiKit';
+import { formatPhoneInput, formatPrice, isPhoneValid } from '../utils/format';
+import { ConsentCheckbox } from './ConsentCheckbox';
 
 interface CreditCalculatorProps {
   initialPrice?: number;
-  maxPrice?: number;
-  car?: Car;
-  surface?: SurfaceMode;
-  onAfterAction?: () => void;
+  initialCarName?: string;
 }
 
 export const CreditCalculator: React.FC<CreditCalculatorProps> = ({
-  initialPrice = 12_400_000,
-  maxPrice = 50_000_000,
-  car,
-  surface = 'light',
-  onAfterAction,
+  initialPrice,
+  initialCarName,
 }) => {
-  const { siteSettings, openLeadModal } = useApp();
-  const isLight = surface === 'light';
+  const { siteSettings, submitLead } = useApp();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const safeInitial = Math.max(MIN_CAR_PRICE, Math.min(maxPrice, Math.round(initialPrice)));
-  const [price, setPrice] = useState<number>(safeInitial);
-  const [downPercent, setDownPercent] = useState<number>(DEFAULT_DOWN_PERCENT);
-  const [termMonths, setTermMonths] = useState<number>(DEFAULT_TERM_MONTHS);
+  const ratePercent = getCreditRatePercent(siteSettings);
 
+  const paramPrice = Number(searchParams.get('price'));
+  const paramDownPct = Number(searchParams.get('down'));
+  const paramTerm = Number(searchParams.get('term'));
+  const paramTradeIn = Number(searchParams.get('tradein'));
+
+  const [price, setPrice] = useState<number>(
+    Number.isFinite(initialPrice) && (initialPrice || 0) >= MIN_CAR_PRICE
+      ? Number(initialPrice)
+      : Number.isFinite(paramPrice) && paramPrice >= MIN_CAR_PRICE
+        ? paramPrice
+        : 15000000
+  );
+  const [downPercent, setDownPercent] = useState<number>(
+    Number.isFinite(paramDownPct) && paramDownPct >= DOWN_MIN_PERCENT && paramDownPct <= 90
+      ? paramDownPct
+      : FINANCE_CONFIG.defaultDownPercent
+  );
+  const [tradeInValue, setTradeInValue] = useState<number>(
+    Number.isFinite(paramTradeIn) && paramTradeIn >= 0 ? paramTradeIn : 0
+  );
+  const [termMonths, setTermMonths] = useState<number>(
+    TERM_OPTIONS.includes(paramTerm) ? paramTerm : FINANCE_CONFIG.defaultTermMonths
+  );
+
+  // Sync URL params gently
   useEffect(() => {
-    setPrice(Math.max(MIN_CAR_PRICE, Math.min(maxPrice, Math.round(initialPrice))));
-  }, [initialPrice, maxPrice]);
+    const next = new URLSearchParams(searchParams);
+    next.set('price', String(Math.round(price)));
+    next.set('down', String(Math.round(downPercent)));
+    next.set('term', String(termMonths));
+    if (tradeInValue > 0) next.set('tradein', String(Math.round(tradeInValue)));
+    else next.delete('tradein');
+    setSearchParams(next, { replace: true });
+  }, [price, downPercent, termMonths, tradeInValue]);
 
-  const hasRate =
-    isDataFilled(siteSettings.creditRatePercent) || isDataFilled(SITE_CONFIG.creditRate);
-  const ratePercent = useMemo(() => getCreditRatePercent(siteSettings), [siteSettings]);
-  const downPaymentRub = Math.round((price * downPercent) / 100);
+  const cashDown = Math.round((price * downPercent) / 100);
+  const totalDownPayment = Math.min(price, cashDown + tradeInValue);
 
-  const result = useMemo(
+  const calc = useMemo(
     () =>
       calculateCredit({
         price,
-        downPayment: downPaymentRub,
+        downPayment: totalDownPayment,
         termMonths,
         ratePercent,
       }),
-    [price, downPaymentRub, termMonths, ratePercent]
+    [price, totalDownPayment, termMonths, ratePercent]
   );
 
-  const emitCalc = (nextPrice: number, nextDown: number, nextTerm: number) => {
-    const calc = calculateCredit({
-      price: nextPrice,
-      downPayment: Math.round((nextPrice * nextDown) / 100),
-      termMonths: nextTerm,
-      ratePercent,
-    });
-    trackEvent('calc_used', {
-      price: nextPrice,
-      downPercent: nextDown,
-      termMonths: nextTerm,
-      monthly: calc.monthly,
-    });
-  };
+  const [showForm, setShowForm] = useState(false);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleBook = () => {
-    emitCalc(price, downPercent, termMonths);
-    onAfterAction?.();
-    openLeadModal({
-      type: 'booking',
-      title: 'Записаться на осмотр и расчёт кредита',
-      subtitle: `${formatWholeRub(result.monthly)}/мес · взнос ${downPercent}% · ${termMonths} мес.`,
-      interest: `Кредит: цена ${formatWholeRub(price)}, взнос ${downPercent}%, срок ${termMonths} мес., платёж ${formatWholeRub(result.monthly)}/мес`,
-      car,
-    });
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) {
+      setError('Укажите имя.');
+      return;
+    }
+    if (!isPhoneValid(phone)) {
+      setError('Введите корректный номер телефона.');
+      return;
+    }
+    if (!consent) {
+      setError('Подтвердите согласие на обработку данных.');
+      return;
+    }
+    setError('');
+    setSubmitting(true);
+    try {
+      await submitLead({
+        type: 'credit',
+        name: name.trim(),
+        phone,
+        carName: initialCarName,
+        interest: `Кредит: цена ${formatPrice(price)}, взнос ${formatPrice(totalDownPayment)}, срок ${termMonths} мес, платёж ≈ ${formatWholeRub(calc.monthly)}/мес (ставка ${formatRatePercent(ratePercent)}%)`,
+        source: 'credit_calculator',
+      });
+      trackEvent('lead_credit');
+      setSent(true);
+    } catch {
+      setError('Не удалось отправить заявку. Попробуйте позже.');
+    } finally {
+      setSubmitting(false);
+    }
   };
-
-  const whatsappUrl = buildWhatsAppUrl(
-    siteSettings.whatsappNumber,
-    car
-      ? buildCarWhatsAppText({ car }) +
-          ` Интересует расчёт кредита: взнос ${downPercent}%, срок ${termMonths} мес.`
-      : `Здравствуйте. Интересует автокредит на сумму ${formatWholeRub(price)}, взнос ${downPercent}%, срок ${termMonths} мес.`
-  );
 
   return (
-    <div className="space-y-4 text-left">
-      <div
-        className={`border p-5 sm:p-7 ${
-          isLight
-            ? 'bg-[#FFFFFF] text-[#111317] border-[#E3E5E8]'
-            : 'bg-[#0A0A0B] text-[#FFFFFF] border-[#2A2D33]'
-        }`}
-      >
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-7 space-y-6">
-            <div>
-              <div className="flex items-baseline justify-between gap-4 mb-1.5">
-                <label
-                  htmlFor="calc-price"
-                  className={`text-[13px] ${isLight ? 'text-[#5A5F66]' : 'text-[#9AA0A6]'}`}
-                >
-                  Цена автомобиля
-                </label>
-                <span className="font-display font-bold text-[24px] sm:text-[26px] tabular-nums">
-                  {formatWholeRub(price)}
-                </span>
-              </div>
-              <input
-                id="calc-price"
-                type="range"
-                min={MIN_CAR_PRICE}
-                max={maxPrice}
-                step={CAR_PRICE_STEP}
-                value={price}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  setPrice(v);
-                  emitCalc(v, downPercent, termMonths);
-                }}
-                className="pm-range"
-              />
+    <div className="space-y-8">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
+        {/* Controls */}
+        <div className="lg:col-span-7 space-y-6">
+          <div className="space-y-2">
+            <div className="flex items-baseline justify-between gap-4">
+              <label htmlFor="calc-price" className="text-[14px] text-[#5C5A55]">
+                Стоимость автомобиля
+              </label>
+              <span className="text-[20px] font-medium tabular-nums">
+                {formatPrice(price)}
+              </span>
             </div>
-
-            <div>
-              <div className="flex items-baseline justify-between gap-4 mb-1.5">
-                <label
-                  htmlFor="calc-down"
-                  className={`text-[13px] ${isLight ? 'text-[#5A5F66]' : 'text-[#9AA0A6]'}`}
-                >
-                  Первый взнос ({downPercent}%)
-                </label>
-                <span className="font-display font-bold text-[24px] sm:text-[26px] tabular-nums">
-                  {formatWholeRub(downPaymentRub)}
-                </span>
-              </div>
-              <input
-                id="calc-down"
-                type="range"
-                min={MIN_DOWN_PERCENT}
-                max={MAX_DOWN_PERCENT}
-                step={5}
-                value={downPercent}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  setDownPercent(v);
-                  emitCalc(price, v, termMonths);
-                }}
-                className="pm-range"
-              />
-            </div>
-
-            <div>
-              <p className={`text-[13px] mb-2 ${isLight ? 'text-[#5A5F66]' : 'text-[#9AA0A6]'}`}>
-                Срок (мес.)
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {(TERM_OPTIONS || FINANCE_CONFIG.termOptions).map((m) => (
-                  <Chip
-                    key={m}
-                    surface={surface}
-                    active={termMonths === m}
-                    onClick={() => {
-                      setTermMonths(m);
-                      emitCalc(price, downPercent, m);
-                    }}
-                  >
-                    {m} мес
-                  </Chip>
-                ))}
-              </div>
-            </div>
+            <input
+              id="calc-price"
+              type="range"
+              min={1000000}
+              max={45000000}
+              step={100000}
+              value={price}
+              onChange={(e) => setPrice(Number(e.target.value))}
+              className="pm-range"
+            />
           </div>
 
-          <div
-            className={`lg:col-span-5 border p-5 space-y-5 ${
-              isLight ? 'border-[#E3E5E8] bg-[#E7E6E3]/35' : 'border-[#2A2D33] bg-[#0A0A0B]'
-            }`}
-          >
-            <div>
-              <p className={`text-[13px] ${isLight ? 'text-[#5A5F66]' : 'text-[#9AA0A6]'}`}>
-                Ежемесячный платёж
-              </p>
-              <p className="font-display font-bold text-[30px] sm:text-[34px] leading-none mt-1.5 tabular-nums">
-                {formatWholeRub(result.monthly)}
-              </p>
+          <div className="space-y-2">
+            <div className="flex items-baseline justify-between gap-4">
+              <label htmlFor="calc-down" className="text-[14px] text-[#5C5A55]">
+                Первоначальный взнос (от {DOWN_MIN_PERCENT}%)
+              </label>
+              <span className="text-[20px] font-medium tabular-nums">
+                {downPercent}% · {formatPrice(cashDown)}
+              </span>
             </div>
+            <input
+              id="calc-down"
+              type="range"
+              min={DOWN_MIN_PERCENT}
+              max={90}
+              step={5}
+              value={downPercent}
+              onChange={(e) => setDownPercent(Number(e.target.value))}
+              className="pm-range"
+            />
+          </div>
 
-            <dl className="space-y-2.5 text-[14px]">
-              <div className="flex items-baseline">
-                <dt className={isLight ? 'text-[#5A5F66]' : 'text-[#9AA0A6]'}>Сумма кредита</dt>
-                <span className="pm-leader-dots" aria-hidden="true" />
-                <dd className="text-[14px] tabular-nums shrink-0">
-                  {formatWholeRub(result.principal)}
-                </dd>
-              </div>
-              <div className="flex items-baseline">
-                <dt className={isLight ? 'text-[#5A5F66]' : 'text-[#9AA0A6]'}>Переплата за срок</dt>
-                <span className="pm-leader-dots" aria-hidden="true" />
-                <dd className="text-[14px] tabular-nums shrink-0">
-                  {formatWholeRub(result.overpayment)}
-                </dd>
-              </div>
-              <div className="flex items-baseline">
-                <dt className={isLight ? 'text-[#5A5F66]' : 'text-[#9AA0A6]'}>Итоговая сумма</dt>
-                <span className="pm-leader-dots" aria-hidden="true" />
-                <dd className="text-[14px] font-medium tabular-nums shrink-0">
-                  {formatWholeRub(result.totalPaid)}
-                </dd>
-              </div>
-              <div className="flex items-baseline">
-                <dt className={isLight ? 'text-[#5A5F66]' : 'text-[#9AA0A6]'}>Ставка</dt>
-                <span className="pm-leader-dots" aria-hidden="true" />
-                <dd className="text-[14px] tabular-nums shrink-0">
-                  {hasRate ? `${formatRatePercent(ratePercent)}% годовых` : 'По запросу'}
-                </dd>
-              </div>
-            </dl>
+          <div className="space-y-2">
+            <label htmlFor="calc-tradein" className="block text-[14px] text-[#5C5A55]">
+              Зачёт трейд-ин (необязательно, включается в взнос)
+            </label>
+            <input
+              id="calc-tradein"
+              type="number"
+              min={0}
+              step={100000}
+              value={tradeInValue || ''}
+              placeholder="0"
+              onChange={(e) => setTradeInValue(Math.max(0, Number(e.target.value) || 0))}
+              className="w-full h-12 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[16px] tabular-nums focus:border-[#0B0B0C] outline-none"
+            />
+          </div>
 
-            <div className="space-y-2.5">
-              <Button variant="primary" surface={surface} fullWidth onClick={handleBook}>
-                Записаться на осмотр
-              </Button>
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() =>
-                  trackEvent('click_whatsapp', {
-                    sku: car?.sku,
-                    source: 'credit_calc',
-                  })
-                }
-                className={`min-h-[48px] w-full px-5 rounded-full border font-display font-semibold text-[12px] uppercase tracking-[0.06em] inline-flex items-center justify-center transition-colors duration-200 ${
-                  isLight
-                    ? 'border-[#111317] text-[#111317] hover:bg-[#111317] hover:text-[#FFFFFF]'
-                    : 'border-[#FFFFFF]/40 text-[#FFFFFF] hover:bg-[#FFFFFF] hover:text-[#0A0A0B]'
-                }`}
-              >
-                WhatsApp
-              </a>
+          <div className="space-y-2">
+            <p className="text-[14px] text-[#5C5A55]">Срок кредита</p>
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+              {TERM_OPTIONS.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setTermMonths(t)}
+                  className={`h-11 text-[14px] tabular-nums border transition-colors cursor-pointer ${
+                    termMonths === t
+                      ? 'bg-[#0B0B0C] text-[#F4F2EE] border-[#0B0B0C]'
+                      : 'border-[rgba(11,11,12,0.2)] text-[#0B0B0C] hover:border-[#0B0B0C]'
+                  }`}
+                >
+                  {t} мес
+                </button>
+              ))}
             </div>
           </div>
         </div>
-      </div>
 
-      {isDataFilled(SITE_CONFIG.creditExtras) && (
-        <p className={`text-[14px] ${isLight ? 'text-[#5A5F66]' : 'text-[#9AA0A6]'}`}>
-          Условия по допам: {SITE_CONFIG.creditExtras}.
-        </p>
-      )}
+        {/* Summary */}
+        <div className="lg:col-span-5 border-t lg:border-t-0 lg:border-l border-[rgba(11,11,12,0.14)] pt-6 lg:pt-0 lg:pl-10 space-y-6">
+          <div>
+            <p className="caption-label text-[#5C5A55]">Ежемесячный платёж</p>
+            <p className="text-[36px] leading-[42px] font-medium tabular-nums mt-2">
+              ≈ {formatWholeRub(calc.monthly)}/мес
+            </p>
+            <p className="text-[12px] text-[#5C5A55] mt-2">
+              Предварительный расчёт по ставке {formatRatePercent(ratePercent)}% годовых.
+            </p>
+          </div>
+
+          <dl className="space-y-3 text-[14px] border-t border-[rgba(11,11,12,0.14)] pt-5">
+            <div className="flex justify-between gap-4">
+              <dt className="text-[#5C5A55]">Сумма кредита</dt>
+              <dd className="font-medium tabular-nums">{formatWholeRub(calc.principal)}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-[#5C5A55]">Первоначальный взнос всего</dt>
+              <dd className="font-medium tabular-nums">{formatWholeRub(totalDownPayment)}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-[#5C5A55]">Переплата</dt>
+              <dd className="font-medium tabular-nums">{formatWholeRub(calc.overpayment)}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt className="text-[#5C5A55]">Общая сумма выплат</dt>
+              <dd className="font-medium tabular-nums">{formatWholeRub(calc.totalPaid)}</dd>
+            </div>
+          </dl>
+
+          {sent ? (
+            <p className="text-[14px] text-[#0B0B0C] py-3 border-t border-[rgba(11,11,12,0.14)]">
+              Заявка на кредит отправлена. Менеджер свяжется с вами для уточнения условий банков.
+            </p>
+          ) : showForm ? (
+            <form onSubmit={handleSubmit} className="space-y-3 pt-2 border-t border-[rgba(11,11,12,0.14)]" noValidate>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Имя"
+                maxLength={80}
+                className="w-full h-12 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[16px] outline-none focus:border-[#0B0B0C]"
+              />
+              <input
+                type="tel"
+                inputMode="tel"
+                value={phone}
+                onChange={(e) => setPhone(formatPhoneInput(e.target.value))}
+                placeholder="+7 (999) 000-00-00"
+                className="w-full h-12 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[16px] tabular-nums outline-none focus:border-[#0B0B0C]"
+              />
+              <ConsentCheckbox checked={consent} onChange={setConsent} id="credit-consent" />
+              {error && <p className="text-[13px] text-[#B42318]">{error}</p>}
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full h-14 bg-[#0B0B0C] text-[#F4F2EE] text-[15px] font-semibold cursor-pointer hover:opacity-90"
+              >
+                {submitting ? 'Отправка...' : 'Отправить заявку'}
+              </button>
+            </form>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowForm(true)}
+              className="w-full h-14 bg-[#0B0B0C] text-[#F4F2EE] text-[15px] font-semibold cursor-pointer hover:opacity-90"
+            >
+              Заявка на кредит
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   );
 };

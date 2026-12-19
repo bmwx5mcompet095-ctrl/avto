@@ -1,5 +1,5 @@
-import { DEFAULT_CAR_TINT, FINANCE_CONFIG, SITE_CONFIG } from '../data/config';
-import { Car, CarCheckKey, ExpertSelectionMode } from '../types/car';
+import { FINANCE_CONFIG, RATE_PERCENT, SALON_NAME } from '../data/config';
+import { Car } from '../types/car';
 import { calculateCredit } from './credit.js';
 
 export function formatNumber(num: number): string {
@@ -14,57 +14,11 @@ export function formatMileage(km: number): string {
   return `${formatNumber(km)}\u00A0км`;
 }
 
-export function getCarTint(car?: Pick<Car, 'tint'> | null): string {
-  if (car?.tint && /^#[0-9a-f]{3,8}$/i.test(car.tint.trim())) {
-    return car.tint.trim();
-  }
-  return DEFAULT_CAR_TINT;
-}
-
-export function hexToRgba(hex: string, alpha: number): string {
-  const clean = hex.replace('#', '').trim();
-  const full =
-    clean.length === 3
-      ? clean
-          .split('')
-          .map((ch) => ch + ch)
-          .join('')
-      : clean.slice(0, 6);
-  const num = Number.parseInt(full, 16);
-  if (!Number.isFinite(num)) return `rgba(90, 98, 109, ${alpha})`;
-  const r = (num >> 16) & 255;
-  const g = (num >> 8) & 255;
-  const b = num & 255;
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
-/**
- * Затемняет hex на указанный коэффициент (по умолчанию 40% для tint-dark)
- * и следит за тем, чтобы белый текст на этом фоне сохранял высокий контраст.
- */
-export function darkenHex(hex: string, factor = 0.4): string {
-  const clean = hex.replace('#', '').trim();
-  const full =
-    clean.length === 3
-      ? clean
-          .split('')
-          .map((ch) => ch + ch)
-          .join('')
-      : clean.slice(0, 6);
-  const num = Number.parseInt(full, 16);
-  if (!Number.isFinite(num)) return '#363B42';
-  const mult = Math.max(0.1, Math.min(1, 1 - factor));
-  const r = Math.min(110, Math.max(0, Math.round(((num >> 16) & 255) * mult)));
-  const g = Math.min(110, Math.max(0, Math.round(((num >> 8) & 255) * mult)));
-  const b = Math.min(110, Math.max(0, Math.round((num & 255) * mult)));
-  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
-}
-
 export function calculateMonthlyPayment(
   price: number,
   downPaymentPercent = FINANCE_CONFIG.defaultDownPercent,
   termMonths = FINANCE_CONFIG.defaultTermMonths,
-  annualRatePercent = SITE_CONFIG.creditRate ?? 0
+  annualRatePercent = RATE_PERCENT
 ): number {
   const downPayment = Math.round((price * downPaymentPercent) / 100);
   const { monthly } = calculateCredit({
@@ -93,38 +47,20 @@ export function getCarSlug(car: Pick<Car, 'id' | 'slug' | 'model' | 'year'>): st
   return car.slug || slugifyPart(`${car.model}-${car.year}`) || car.id;
 }
 
-export function getCarUrl(
-  car: Pick<Car, 'id' | 'brand' | 'brandSlug' | 'slug' | 'model' | 'year'>
-): string {
-  const bSlug = encodeURIComponent(getCarBrandSlug(car));
-  const cSlug = encodeURIComponent(getCarSlug(car));
-  return `/catalog/${bSlug}/${cSlug}`;
+export function getCarUrl(car: Pick<Car, 'id'>): string {
+  return `/car/${encodeURIComponent(car.id)}`;
 }
 
-export function hasCarPhotos(car: Pick<Car, 'photos' | 'cutout'>): boolean {
-  const hasGallery =
-    Array.isArray(car.photos) &&
-    car.photos.some((p) => typeof p?.src === 'string' && p.src.trim().length > 0);
-  const hasCutout = typeof car.cutout === 'string' && car.cutout.trim().length > 0;
-  return hasGallery || hasCutout;
-}
-
-export function hasRealCarPhotos(car: Pick<Car, 'photos' | 'heroPhoto'>): boolean {
-  if (typeof car.heroPhoto === 'string' && car.heroPhoto.trim().length > 0) return true;
+export function hasRealCarPhotos(car: Pick<Car, 'photos'>): boolean {
   return (
     Array.isArray(car.photos) &&
     car.photos.some((p) => typeof p?.src === 'string' && p.src.trim().length > 0 && !p.isPlaceholder)
   );
 }
 
-export function sortWithPhotosFirst<T extends Pick<Car, 'photos' | 'cutout'>>(list: T[]): T[] {
-  const withPhotos: T[] = [];
-  const withoutPhotos: T[] = [];
-  for (const item of list) {
-    if (hasCarPhotos(item)) withPhotos.push(item);
-    else withoutPhotos.push(item);
-  }
-  return [...withPhotos, ...withoutPhotos];
+export function getFirstCarPhoto(car: Pick<Car, 'photos'>): string | null {
+  const found = car.photos?.find((p) => p?.src && p.src.trim().length > 0 && !p.isPlaceholder);
+  return found ? found.src : null;
 }
 
 export function getStatusLabel(status: Car['status']): string {
@@ -135,6 +71,10 @@ export function getStatusLabel(status: Car['status']): string {
       return 'Бронь';
     case 'order':
       return 'Под заказ';
+    case 'sold':
+      return 'Продан';
+    case 'hidden':
+      return 'Скрыт';
     default:
       return 'В наличии';
   }
@@ -147,35 +87,6 @@ export function formatOwnersLabel(owners: number): string {
   if (mod10 === 1 && mod100 !== 11) return `${n}\u00A0владелец`;
   if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return `${n}\u00A0владельца`;
   return `${n}\u00A0владельцев`;
-}
-
-export function getCarCheckTitle(key: CarCheckKey): string {
-  switch (key) {
-    case 'pts':
-      return 'ПТС и владельцы';
-    case 'service':
-      return 'История обслуживания';
-    case 'legal':
-      return 'Юридическая чистота';
-    case 'body':
-      return 'Осмотр кузова';
-  }
-}
-
-export function getCarVerificationStamp(car: Pick<Car, 'checks' | 'status'>): {
-  status: 'ok' | 'checking';
-  label: string;
-} {
-  const anyChecking = car.checks.some((c) => c.status === 'checking' || c.status === 'none');
-  if (anyChecking || car.status === 'order') {
-    return { status: 'checking', label: 'Проверяем' };
-  }
-  const latestDate = car.checks[0]?.date || '';
-  const shortDate = latestDate.length >= 5 ? latestDate.slice(0, 5) : latestDate;
-  return {
-    status: 'ok',
-    label: shortDate ? `Проверено ${shortDate}` : 'Проверено',
-  };
 }
 
 export function formatPhoneInput(value: string): string {
@@ -191,21 +102,11 @@ export function formatPhoneInput(value: string): string {
 
   if (normalized.length === 0) return '';
   let result = '+7';
-  if (normalized.length > 1) {
-    result += ' (' + normalized.slice(1, 4);
-  }
-  if (normalized.length >= 4) {
-    result += ')';
-  }
-  if (normalized.length > 4) {
-    result += ' ' + normalized.slice(4, 7);
-  }
-  if (normalized.length > 7) {
-    result += '-' + normalized.slice(7, 9);
-  }
-  if (normalized.length > 9) {
-    result += '-' + normalized.slice(9, 11);
-  }
+  if (normalized.length > 1) result += ' (' + normalized.slice(1, 4);
+  if (normalized.length >= 4) result += ')';
+  if (normalized.length > 4) result += ' ' + normalized.slice(4, 7);
+  if (normalized.length > 7) result += '-' + normalized.slice(7, 9);
+  if (normalized.length > 9) result += '-' + normalized.slice(9, 11);
   return result;
 }
 
@@ -214,76 +115,68 @@ export function isPhoneValid(phone: string): boolean {
   return digits.length === 11 && digits.startsWith('7');
 }
 
-export function getPriceLockUntilMoscow(
-  hours = SITE_CONFIG.priceLockHours,
-  nowMs = Date.now()
-): string {
-  const target = new Date(nowMs + hours * 3600_000);
-  const formatted = new Intl.DateTimeFormat('ru-RU', {
-    timeZone: 'Europe/Moscow',
-    day: 'numeric',
-    month: 'long',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(target);
-  return `${formatted} (МСК)`;
-}
-
-export function buildCarWhatsAppText(params: {
-  car?: Pick<Car, 'brand' | 'model' | 'sku' | 'price'>;
-  slot?: string;
-  withExpert?: ExpertSelectionMode;
+export function buildCarMessageText(params: {
+  car?: Pick<Car, 'title' | 'price'>;
+  mode?: 'testdrive' | 'view';
+  dateLabel?: string;
+  timeRange?: string;
 }): string {
   if (!params.car) {
-    return params.slot
-      ? `Здравствуйте. Хочу записаться на осмотр ${params.slot} со своим экспертом.`
-      : 'Здравствуйте. Интересует подбор автомобиля в Prestige Motors и условия независимой экспертизы.';
+    return `Здравствуйте. Хочу уточнить наличие автомобилей в ${SALON_NAME}.`;
   }
-
-  const slotText = params.slot || 'в ближайшее время';
-  const expertSuffix =
-    params.withExpert === 'alone'
-      ? 'на осмотр'
-      : params.withExpert === 'partner'
-        ? 'с независимым экспертом'
-        : 'со своим экспертом';
-
-  return `Здравствуйте. Интересует ${params.car.brand} ${params.car.model}, арт. ${params.car.sku}, ${formatPrice(params.car.price)}. Хочу приехать ${slotText} ${expertSuffix}.`;
+  const action = params.mode === 'view' ? 'посмотреть' : 'записаться на тест-драйв';
+  const when = params.dateLabel && params.timeRange ? ` (${params.dateLabel}, ${params.timeRange})` : '';
+  return `Здравствуйте. Хочу ${action}: ${params.car.title}, ${formatPrice(params.car.price)}${when}.`;
 }
 
 export function buildWhatsAppUrl(whatsappNumber: string, text: string): string {
-  return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(text)}`;
+  const digits = whatsappNumber.replace(/\D/g, '');
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 
 export function buildTelegramUrl(username: string, text: string): string {
-  return `https://t.me/${username}?text=${encodeURIComponent(text)}`;
+  const clean = username.replace(/^@/, '').trim();
+  return `https://t.me/${clean}?text=${encodeURIComponent(text)}`;
 }
 
-export function downloadInspectionIcs(params: {
-  slotIso: string;
+export function minutesToHHMM(totalMin: number): string {
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+export function hhmmToMinutes(hhmm: string): number {
+  const [hStr, mStr] = hhmm.split(':');
+  const h = Number(hStr);
+  const m = Number(mStr);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return 0;
+  return h * 60 + m;
+}
+
+export function downloadBookingIcs(params: {
+  dateStr: string; // YYYY-MM-DD
+  startMinutes: number;
+  durationMinutes: number;
+  mode: 'testdrive' | 'view';
   carTitle?: string;
-  carPrice?: number;
-  priceLockUntil?: string;
   address: string;
   phone: string;
 }): void {
-  const startMs = Date.parse(params.slotIso);
-  const safeStart = Number.isFinite(startMs) ? new Date(startMs) : new Date(Date.now() + 3600_000);
-  const safeEnd = new Date(safeStart.getTime() + 90 * 60 * 1000);
+  const [year, month, day] = params.dateStr.split('-').map(Number);
+  const startH = Math.floor(params.startMinutes / 60);
+  const startM = params.startMinutes % 60;
+  // Format as Moscow time (+03:00 converted to UTC by subtracting 3 hours)
+  const startUtc = new Date(Date.UTC(year, month - 1, day, startH - 3, startM, 0));
+  const endUtc = new Date(startUtc.getTime() + params.durationMinutes * 60 * 1000);
 
   const fmtUtc = (d: Date) =>
     d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
 
+  const label = params.mode === 'view' ? 'Просмотр' : 'Тест-драйв';
   const summary = params.carTitle
-    ? `Осмотр ${params.carTitle} — ${SITE_CONFIG.brandName}`
-    : `Осмотр автомобиля — ${SITE_CONFIG.brandName}`;
-
-  const lockNote =
-    params.carPrice && params.priceLockUntil
-      ? ` Цена ${formatPrice(params.carPrice)} зафиксирована до ${params.priceLockUntil}.`
-      : '';
-
-  const description = `Салон: ${params.address}. Возьмите паспорт.${lockNote} Тел.: ${params.phone}`;
+    ? `${label}: ${params.carTitle} — ${SALON_NAME}`
+    : `${label} — ${SALON_NAME}`;
+  const description = `Адрес: ${params.address}. Тел.: ${params.phone}`;
 
   const ics = [
     'BEGIN:VCALENDAR',
@@ -292,8 +185,8 @@ export function downloadInspectionIcs(params: {
     'BEGIN:VEVENT',
     `UID:pm-${Date.now()}@prestigemotors.ru`,
     `DTSTAMP:${fmtUtc(new Date())}`,
-    `DTSTART:${fmtUtc(safeStart)}`,
-    `DTEND:${fmtUtc(safeEnd)}`,
+    `DTSTART:${fmtUtc(startUtc)}`,
+    `DTEND:${fmtUtc(endUtc)}`,
     `SUMMARY:${summary}`,
     `LOCATION:${params.address}`,
     `DESCRIPTION:${description}`,
@@ -305,41 +198,53 @@ export function downloadInspectionIcs(params: {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'prestige-motors-osmotr.ics';
+  a.download = 'prestige-motors-visit.ics';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
 
-const UTM_STORAGE_KEY = 'prestige_utm_v1';
-const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'] as const;
-
-export function captureUtmToSession(): void {
-  if (typeof window === 'undefined') return;
-  try {
-    const sp = new URLSearchParams(window.location.search);
-    const collected: Record<string, string> = {};
-    for (const k of UTM_KEYS) {
-      const val = sp.get(k);
-      if (val) collected[k] = val;
-    }
-    if (Object.keys(collected).length > 0) {
-      window.sessionStorage.setItem(UTM_STORAGE_KEY, JSON.stringify(collected));
-    }
-  } catch {
-    // ignore storage restriction
-  }
+/**
+ * Downscales an image file client-side to maxSide px (JPEG) before uploading to Storage.
+ */
+export async function resizeImageFile(file: File, maxSide = 1600, quality = 0.85): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(file);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        canvas.toBlob(
+          (blob) => (blob ? resolve(blob) : resolve(file)),
+          'image/jpeg',
+          quality
+        );
+      };
+      img.onerror = () => reject(new Error('Не удалось прочитать изображение'));
+      img.src = String(reader.result);
+    };
+    reader.onerror = () => reject(new Error('Ошибка чтения файла'));
+    reader.readAsDataURL(file);
+  });
 }
 
-export function getStoredUtm(): Record<string, string> {
-  if (typeof window === 'undefined') return {};
-  try {
-    const raw = window.sessionStorage.getItem(UTM_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {};
-  } catch {
-    return {};
-  }
+export function getPluralCars(count: number): string {
+  const n = Math.abs(Math.round(count));
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return `${n} автомобиль`;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return `${n} автомобиля`;
+  return `${n} автомобилей`;
 }
