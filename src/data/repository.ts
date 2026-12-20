@@ -270,10 +270,12 @@ export async function uploadResizedImage(
   file: File,
   maxSide = 1600
 ): Promise<string> {
-  const blob = await resizeImageFile(file, maxSide, 0.85);
-  const safeName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const blob = await resizeImageFile(file, maxSide, 0.82);
+  const contentType = blob.type === 'image/webp' ? 'image/webp' : blob.type || 'image/jpeg';
+  const ext = contentType === 'image/webp' ? 'webp' : 'jpg';
+  const safeName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
   const storageRef = ref(storage, `${folder}/${safeName}`);
-  await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
+  await uploadBytes(storageRef, blob, { contentType });
   return getDownloadURL(storageRef);
 }
 

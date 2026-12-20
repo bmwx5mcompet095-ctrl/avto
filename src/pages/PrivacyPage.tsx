@@ -26,13 +26,18 @@ export const PrivacyPage: React.FC = () => {
           Сайт использует локальное хранилище браузера и файлы cookie для сохранения избранных
           автомобилей, списка сравнения и подтверждения уведомления о cookie.
         </p>
-        <p className="text-[16px] leading-[26px] text-[#5C5A55]">
-          По вопросам удаления или уточнения данных напишите на{' '}
-          <a href={`mailto:${siteSettings.email}`} className="text-[#0B0B0C] underline underline-offset-4">
-            {siteSettings.email}
-          </a>
-          .
-        </p>
+        {siteSettings.email.trim() && (
+          <p className="text-[16px] leading-[26px] text-[#5C5A55]">
+            По вопросам удаления или уточнения данных напишите на{' '}
+            <a
+              href={`mailto:${siteSettings.email}`}
+              className="text-[#0B0B0C] underline underline-offset-4"
+            >
+              {siteSettings.email}
+            </a>
+            .
+          </p>
+        )}
       </div>
     </div>
   );

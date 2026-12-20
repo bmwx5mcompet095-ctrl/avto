@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { getResponsiveImage } from '../utils/responsiveImage';
 
 interface SalonImageProps {
   src: string;
@@ -21,20 +22,31 @@ export const SalonImage: React.FC<SalonImageProps> = ({
   className = '',
 }) => {
   const [naturalWidth, setNaturalWidth] = useState<number | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const canFull = allowFullWidth && naturalWidth !== null && naturalWidth >= 1200;
+  const imgData = getResponsiveImage(src);
 
   return (
     <div
-      className={`aspect-[3/2] overflow-hidden bg-[#E6E3DD] rounded-[var(--r-md)] ${
+      className={`relative aspect-[3/2] overflow-hidden bg-[#E6E3DD] rounded-[var(--r-md)] ${
         allowFullWidth && !canFull ? 'w-1/2' : 'w-full'
       } ${className}`}
     >
+      {!loaded && <span aria-hidden="true" className="absolute inset-0 pm-skeleton" />}
       <img
-        src={src}
+        src={imgData.src}
+        srcSet={imgData.srcSet}
+        sizes={canFull ? '100vw' : '(max-width: 767px) 50vw, 50vw'}
         alt={alt}
         loading={loading}
-        onLoad={(e) => setNaturalWidth(e.currentTarget.naturalWidth)}
-        className="w-full h-full object-cover object-center"
+        decoding="async"
+        onLoad={(e) => {
+          setNaturalWidth(e.currentTarget.naturalWidth);
+          setLoaded(true);
+        }}
+        className={`w-full h-full object-cover object-center transition-opacity duration-300 ${
+          loaded ? 'opacity-100' : 'opacity-0'
+        }`}
       />
     </div>
   );

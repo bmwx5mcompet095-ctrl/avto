@@ -10,12 +10,12 @@ import {
 
 export const SALON_NAME = 'Prestige Motors';
 export const SALON_CITY = 'Москва';
-export const SALON_ADDRESS = 'Москва, Кутузовский проспект, 48';
-export const SALON_PHONE = '+7 (495) 780-48-48';
-export const SALON_PHONE_HREF = 'tel:+74957804848';
-export const SALON_WHATSAPP = '74957804848';
-export const SALON_TELEGRAM = 'prestigemotors_msk';
-export const SALON_EMAIL = 'sales@prestigemotors.ru';
+export const SALON_ADDRESS = '';
+export const SALON_PHONE = '';
+export const SALON_PHONE_HREF = '';
+export const SALON_WHATSAPP = '';
+export const SALON_TELEGRAM = '';
+export const SALON_EMAIL = '';
 
 export const SEGMENT: SalonSegment = 'premium';
 export const BRAND_COLOR = '#0B0B0C';
@@ -65,12 +65,34 @@ export const RULES: RuleFact[] = [
   { id: 'booking', text: 'Тест-драйв по записи' },
 ];
 
-export const MAP_LINKS = {
-  yandexMaps: 'https://yandex.ru/maps/?text=Москва%2C%20Кутузовский%20проспект%2C%2048',
-  twogis: 'https://2gis.ru/moscow/search/Кутузовский%20проспект%2C%2048',
-  route: 'https://yandex.ru/maps/?rtext=~Москва%2C%20Кутузовский%20проспект%2C%2048',
-  yandexReviews: 'https://yandex.ru/maps/?text=Москва%2C%20Кутузовский%20проспект%2C%2048&tab=reviews',
-};
+export function buildPhoneHref(phoneDisplay: string): string {
+  const cleaned = phoneDisplay.trim();
+  if (!cleaned) return '';
+  const digits = cleaned.replace(/[^\d+]/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('+')) return `tel:${digits}`;
+  if (digits.length === 11 && digits.startsWith('8')) return `tel:+7${digits.slice(1)}`;
+  return `tel:+${digits}`;
+}
+
+export interface DynamicMapLinks {
+  yandexMaps: string;
+  twogis: string;
+  route: string;
+  yandexReviews: string;
+}
+
+export function buildMapLinks(address: string): DynamicMapLinks | null {
+  const clean = address.trim();
+  if (!clean) return null;
+  const enc = encodeURIComponent(clean);
+  return {
+    yandexMaps: `https://yandex.ru/maps/?text=${enc}`,
+    twogis: `https://2gis.ru/moscow/search/${enc}`,
+    route: `https://yandex.ru/maps/?rtext=~${enc}`,
+    yandexReviews: `https://yandex.ru/maps/?text=${enc}&tab=reviews`,
+  };
+}
 
 export const LEGAL_REQUISITES = {
   legalName: '',

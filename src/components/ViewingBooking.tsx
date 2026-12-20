@@ -3,8 +3,8 @@ import { Calendar, Navigation, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import {
   BOOKED_SLOTS,
+  buildMapLinks,
   LEAD_TIME_MIN,
-  MAP_LINKS,
   TESTDRIVE_MIN,
   VIEW_MIN,
 } from '../data/config';
@@ -21,6 +21,7 @@ import {
 } from '../utils/format';
 import { BottomSheet } from './BottomSheet';
 import { CarPhotoPlaceholder } from './CarPhotoPlaceholder';
+import { getResponsiveImage } from '../utils/responsiveImage';
 import { ConsentCheckbox } from './ConsentCheckbox';
 import { SegmentedControl } from './SegmentedControl';
 import { SubmitButton } from './SubmitButton';
@@ -326,6 +327,8 @@ export const ViewingBooking: React.FC = () => {
 
   const car = bookingPayload.car;
   const carPhoto = car ? getFirstCarPhoto(car) : null;
+  const carImgData = carPhoto ? getResponsiveImage(carPhoto) : null;
+  const mapLinks = buildMapLinks(siteSettings.address);
   const hasFreeSlotOnDate = dayMeta.free.length > 0 && dayMeta.free.includes(selectedStartMin);
   const phoneOk = isPhoneValid(phone);
   const nameOk = name.trim().length > 0;
@@ -447,10 +450,18 @@ export const ViewingBooking: React.FC = () => {
             {car && (
               <div className="flex items-center gap-4 pb-4 border-b border-[rgba(11,11,12,0.14)]">
                 <div className="w-16 h-12 shrink-0 overflow-hidden rounded-[var(--r-sm)] bg-[#E6E3DD]">
-                  {carPhoto ? (
-                    <img src={carPhoto} alt={car.title} className="w-full h-full object-cover" />
+                  {carImgData ? (
+                    <img
+                      src={carImgData.src}
+                      srcSet={carImgData.srcSet}
+                      sizes="64px"
+                      alt={car.title}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover"
+                    />
                   ) : (
-                    <CarPhotoPlaceholder />
+                    <CarPhotoPlaceholder compact={false} label="—" />
                   )}
                 </div>
                 <div className="min-w-0">
@@ -473,10 +484,12 @@ export const ViewingBooking: React.FC = () => {
                 <dt className="text-[#5C5A55]">Время</dt>
                 <dd className="font-medium tabular-nums">{timeRange}</dd>
               </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-[#5C5A55]">Адрес</dt>
-                <dd className="font-medium text-right">{siteSettings.address}</dd>
-              </div>
+              {siteSettings.address.trim() && (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-[#5C5A55]">Адрес</dt>
+                  <dd className="font-medium text-right">{siteSettings.address}</dd>
+                </div>
+              )}
             </dl>
 
             <p className="text-[14px] text-[#5C5A55] leading-[20px]">
@@ -504,15 +517,17 @@ export const ViewingBooking: React.FC = () => {
                 <span>Добавить в календарь</span>
               </button>
 
-              <a
-                href={MAP_LINKS.route}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="pressable btn-primary h-14 px-6 text-[15px] font-semibold inline-flex items-center justify-center gap-2"
-              >
-                <Navigation size={16} strokeWidth={1.5} />
-                <span>Построить маршрут</span>
-              </a>
+              {mapLinks && (
+                <a
+                  href={mapLinks.route}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="pressable btn-primary h-14 px-6 text-[15px] font-semibold inline-flex items-center justify-center gap-2"
+                >
+                  <Navigation size={16} strokeWidth={1.5} />
+                  <span>Построить маршрут</span>
+                </a>
+              )}
             </div>
           </div>
         ) : (
@@ -524,10 +539,18 @@ export const ViewingBooking: React.FC = () => {
                 style={{ animationDelay: '80ms' }}
               >
                 <div className="w-16 h-12 shrink-0 overflow-hidden rounded-[var(--r-sm)] bg-[#E6E3DD]">
-                  {carPhoto ? (
-                    <img src={carPhoto} alt={car.title} className="w-full h-full object-cover" />
+                  {carImgData ? (
+                    <img
+                      src={carImgData.src}
+                      srcSet={carImgData.srcSet}
+                      sizes="64px"
+                      alt={car.title}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover"
+                    />
                   ) : (
-                    <CarPhotoPlaceholder />
+                    <CarPhotoPlaceholder compact={false} label="—" />
                   )}
                 </div>
                 <div className="min-w-0">

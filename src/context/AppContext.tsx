@@ -10,6 +10,7 @@ import { onAuthStateChanged, User } from 'firebase/auth';
 import { cars as seedCars } from '../data/cars';
 import {
   BRAND_COLOR,
+  buildPhoneHref,
   defaultSiteSettings,
   getScheduleLabel,
   SCHEDULE,
@@ -131,10 +132,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setCarsList(remoteCars);
     }
     if (remoteSettings) {
-      setSiteSettings((prev) => ({
-        ...prev,
-        ...remoteSettings,
-      }));
+      setSiteSettings((prev) => {
+        const merged = {
+          ...prev,
+          ...remoteSettings,
+        };
+        const displayPhone = (merged.phoneDisplay || '').trim();
+        return {
+          ...merged,
+          phoneDisplay: displayPhone,
+          phoneHref: buildPhoneHref(displayPhone),
+          address: (merged.address || '').trim(),
+          email: (merged.email || '').trim(),
+          whatsappNumber: (merged.whatsappNumber || '').trim(),
+          telegramUsername: (merged.telegramUsername || '').trim(),
+          legalName: (merged.legalName || '').trim(),
+          inn: (merged.inn || '').trim(),
+          ogrn: (merged.ogrn || '').trim(),
+        };
+      });
     }
   }, []);
 

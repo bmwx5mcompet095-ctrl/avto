@@ -593,14 +593,21 @@
   margin-top: -9.5px;
   background: var(--ink);
   border: 2px solid var(--paper);
+  box-shadow: 0 0 0 1.5px rgba(11, 11, 12, 0.32), 0 1px 4px rgba(11, 11, 12, 0.22);
   border-radius: 9999px;
   cursor: pointer;
-  transition: transform 320ms var(--ease-spring);
+  transition: transform 320ms var(--ease-spring), box-shadow 200ms var(--ease-out);
+}
+
+.pm-range:focus-visible::-webkit-slider-thumb,
+.pm-range:active::-webkit-slider-thumb,
+.pm-range[data-dragging="true"]::-webkit-slider-thumb {
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px rgba(11, 11, 12, 0.45);
 }
 
 .pm-range:active::-webkit-slider-thumb,
 .pm-range[data-dragging="true"]::-webkit-slider-thumb {
-  transform: scale(1.3);
+  transform: scale(1.22);
 }
 
 .pm-range::-moz-range-track {
@@ -615,14 +622,21 @@
   height: 22px;
   background: var(--ink);
   border: 2px solid var(--paper);
+  box-shadow: 0 0 0 1.5px rgba(11, 11, 12, 0.32), 0 1px 4px rgba(11, 11, 12, 0.22);
   border-radius: 9999px;
   cursor: pointer;
-  transition: transform 320ms var(--ease-spring);
+  transition: transform 320ms var(--ease-spring), box-shadow 200ms var(--ease-out);
+}
+
+.pm-range:focus-visible::-moz-range-thumb,
+.pm-range:active::-moz-range-thumb,
+.pm-range[data-dragging="true"]::-moz-range-thumb {
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px rgba(11, 11, 12, 0.45);
 }
 
 .pm-range:active::-moz-range-thumb,
 .pm-range[data-dragging="true"]::-moz-range-thumb {
-  transform: scale(1.3);
+  transform: scale(1.22);
 }
 
 /* Hatched pattern for busy/past time slider slots */
@@ -641,18 +655,23 @@
   filter: brightness(0.94) contrast(1.04) saturate(0.95);
 }
 
-/* Shimmer skeleton */
+/* Shimmer skeleton with soft opacity pulsation (1.4s) */
 @keyframes pmSkeleton {
   0% {
     background-position: 200% 0;
+    opacity: 0.62;
+  }
+  50% {
+    opacity: 1;
   }
   100% {
     background-position: -200% 0;
+    opacity: 0.62;
   }
 }
 
 .pm-skeleton {
-  background: linear-gradient(90deg, #E6E3DD 0%, #EFECE6 50%, #E6E3DD 100%);
+  background: linear-gradient(90deg, #E6E3DD 0%, #F2EFEA 50%, #E6E3DD 100%);
   background-size: 200% 100%;
   animation: pmSkeleton 1.4s ease-in-out infinite;
 }

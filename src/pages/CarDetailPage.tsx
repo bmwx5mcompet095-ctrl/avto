@@ -19,7 +19,9 @@ import {
   getCarBrandSlug,
   getCarSlug,
   getFirstCarPhoto,
+  hasRealCarPhotos,
 } from '../utils/format';
+import { getResponsiveImage } from '../utils/responsiveImage';
 import { getCarProductSchema, usePageSeo } from '../utils/seo';
 import { NotFoundPage } from './NotFoundPage';
 
@@ -66,7 +68,7 @@ export const CarDetailPage: React.FC = () => {
   usePageSeo({
     title: car ? `${car.title}, ${car.year} — ${salonName}` : salonName,
     description: car ? `${car.title}, ${car.year}, ${formatMileage(car.mileage)}, ${formatPrice(car.price)}.` : '',
-    image: car ? getFirstCarPhoto(car) || '/salon/hero.jpg' : '/salon/hero.jpg',
+    image: car ? getResponsiveImage(getFirstCarPhoto(car) || '/salon/hero.jpg').src : '/salon/hero-1200.webp',
     canonicalPath: car ? `/car/${car.id}` : '/catalog',
     jsonLd: car ? getCarProductSchema(car) : undefined,
   });
@@ -118,8 +120,11 @@ export const CarDetailPage: React.FC = () => {
     includeUrl: true,
     salonName,
   });
-  const whatsappUrl = buildWhatsAppUrl(siteSettings.whatsappNumber, messageText);
-  const telegramUrl = buildTelegramUrl(siteSettings.telegramUsername, messageText);
+  const hasWhatsApp = Boolean(siteSettings.whatsappNumber.trim());
+  const hasTelegram = Boolean(siteSettings.telegramUsername.trim());
+  const hasPhone = Boolean(siteSettings.phoneHref.trim());
+  const whatsappUrl = hasWhatsApp ? buildWhatsAppUrl(siteSettings.whatsappNumber, messageText) : '';
+  const telegramUrl = hasTelegram ? buildTelegramUrl(siteSettings.telegramUsername, messageText) : '';
 
   const handleShare = async () => {
     const shareData = {
@@ -148,7 +153,7 @@ export const CarDetailPage: React.FC = () => {
   const activeManager = MANAGERS.find((m) => m.name.trim().length > 0);
 
   const similarCars = publicCars
-    .filter((c) => c.id !== car.id)
+    .filter((c) => c.id !== car.id && hasRealCarPhotos(c))
     .sort((a, b) => {
       const sameBodyA = a.bodyType === car.bodyType ? -1 : 0;
       const sameBodyB = b.bodyType === car.bodyType ? -1 : 0;
@@ -157,10 +162,10 @@ export const CarDetailPage: React.FC = () => {
     })
     .slice(0, 3);
 
-  // Part 1 #6: 4–6 short lines "название — значение", full text via "Подробнее"
+  // Part 1 #6: 4–6 short lines "Название — значение", full text via "Подробнее"
   const shortConditionRows: Array<{ label: string; value: string; full?: string; href?: string }> = [];
   if (car.owners > 0) {
-    shortConditionRows.push({ label: 'владельцы', value: String(car.owners) });
+    shortConditionRows.push({ label: 'Владельцы', value: String(car.owners) });
   }
   if (car.ptsType) {
     shortConditionRows.push({
@@ -178,14 +183,14 @@ export const CarDetailPage: React.FC = () => {
   }
   if (car.accidents) {
     shortConditionRows.push({
-      label: 'кузов',
+      label: 'Кузов',
       value: shortenValue(car.accidents, car.accidents),
       full: car.accidents,
     });
   }
   if (car.restrictions) {
     shortConditionRows.push({
-      label: 'ограничения',
+      label: 'Ограничения',
       value: shortenValue(car.restrictions, car.restrictions),
       full: car.restrictions,
     });
@@ -324,31 +329,37 @@ export const CarDetailPage: React.FC = () => {
         </section>
 
         {/* Part 1 #3: Write about this car — 50/50 WhatsApp and Telegram buttons, h-12 (48px), NO duplicate Share */}
-        <section className="max-w-[760px] space-y-4">
-          <h2 className="text-[20px] font-semibold">Написать по этому авто</h2>
-          <div className="grid grid-cols-2 gap-3">
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => trackEvent('wa_click', { carId: car.id, source: 'car_inquiry' })}
-              className="pressable btn-outline h-12 px-4 text-[15px] font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap"
-            >
-              <MessageCircle size={18} strokeWidth={1.6} />
-              <span>WhatsApp</span>
-            </a>
-            <a
-              href={telegramUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => trackEvent('tg_click', { carId: car.id, source: 'car_inquiry' })}
-              className="pressable btn-outline h-12 px-4 text-[15px] font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap"
-            >
-              <Send size={18} strokeWidth={1.6} />
-              <span>Telegram</span>
-            </a>
-          </div>
-        </section>
+        {(hasWhatsApp || hasTelegram) && (
+          <section className="max-w-[760px] space-y-4">
+            <h2 className="text-[20px] font-semibold">Написать по этому авто</h2>
+            <div className={`grid gap-3 ${hasWhatsApp && hasTelegram ? 'grid-cols-2' : 'grid-cols-1'}`}>
+              {hasWhatsApp && (
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => trackEvent('wa_click', { carId: car.id, source: 'car_inquiry' })}
+                  className="pressable btn-outline h-12 px-4 text-[15px] font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                >
+                  <MessageCircle size={18} strokeWidth={1.6} />
+                  <span>WhatsApp</span>
+                </a>
+              )}
+              {hasTelegram && (
+                <a
+                  href={telegramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => trackEvent('tg_click', { carId: car.id, source: 'car_inquiry' })}
+                  className="pressable btn-outline h-12 px-4 text-[15px] font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                >
+                  <Send size={18} strokeWidth={1.6} />
+                  <span>Telegram</span>
+                </a>
+              )}
+            </div>
+          </section>
+        )}
 
         {/* Part 1 #6: Condition — 4–6 short lines "название — значение", full text under "Подробнее" */}
         {shortConditionRows.length > 0 && (
@@ -568,36 +579,42 @@ export const CarDetailPage: React.FC = () => {
             <span className="hidden sm:inline">Записаться на тест-драйв</span>
           </button>
 
-          <a
-            href={whatsappUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="WhatsApp"
-            onClick={() => trackEvent('wa_click', { carId: car.id })}
-            className="pressable btn-circle w-11 h-11 border border-[#0B0B0C] text-[#0B0B0C] inline-flex items-center justify-center shrink-0"
-          >
-            <MessageCircle size={18} strokeWidth={1.6} />
-          </a>
+          {hasWhatsApp && (
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="WhatsApp"
+              onClick={() => trackEvent('wa_click', { carId: car.id })}
+              className="pressable btn-circle w-11 h-11 border border-[#0B0B0C] text-[#0B0B0C] inline-flex items-center justify-center shrink-0"
+            >
+              <MessageCircle size={18} strokeWidth={1.6} />
+            </a>
+          )}
 
-          <a
-            href={telegramUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Telegram"
-            onClick={() => trackEvent('tg_click', { carId: car.id })}
-            className="pressable btn-circle w-11 h-11 border border-[#0B0B0C] text-[#0B0B0C] inline-flex items-center justify-center shrink-0"
-          >
-            <Send size={18} strokeWidth={1.6} />
-          </a>
+          {hasTelegram && (
+            <a
+              href={telegramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Telegram"
+              onClick={() => trackEvent('tg_click', { carId: car.id })}
+              className="pressable btn-circle w-11 h-11 border border-[#0B0B0C] text-[#0B0B0C] inline-flex items-center justify-center shrink-0"
+            >
+              <Send size={18} strokeWidth={1.6} />
+            </a>
+          )}
 
-          <a
-            href={siteSettings.phoneHref}
-            aria-label="Позвонить"
-            onClick={() => trackEvent('call_click', { carId: car.id })}
-            className="pressable btn-circle w-11 h-11 border border-[#0B0B0C] text-[#0B0B0C] inline-flex items-center justify-center shrink-0"
-          >
-            <Phone size={18} strokeWidth={1.6} />
-          </a>
+          {hasPhone && (
+            <a
+              href={siteSettings.phoneHref}
+              aria-label="Позвонить"
+              onClick={() => trackEvent('call_click', { carId: car.id })}
+              className="pressable btn-circle w-11 h-11 border border-[#0B0B0C] text-[#0B0B0C] inline-flex items-center justify-center shrink-0"
+            >
+              <Phone size={18} strokeWidth={1.6} />
+            </a>
+          )}
         </div>
       </div>
     </div>

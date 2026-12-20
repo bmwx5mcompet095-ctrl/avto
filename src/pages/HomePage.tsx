@@ -11,6 +11,7 @@ import { COPY, RULES, SALON_NAME } from '../data/config';
 import { useTweenNumber } from '../hooks/useTweenNumber';
 import { calculateCredit, formatRatePercent, formatWholeRub, getCreditRatePercent } from '../utils/credit.js';
 import { formatPrice, getPluralCars, hasMinCarPhotos } from '../utils/format';
+import { getResponsiveImage } from '../utils/responsiveImage';
 import { usePageSeo } from '../utils/seo';
 
 const CATEGORY_LINKS = [
@@ -25,10 +26,15 @@ export const HomePage: React.FC = () => {
   const ratePercent = getCreditRatePercent(siteSettings);
   const salonName = siteSettings.salonName || SALON_NAME;
 
+  const heroImgData = getResponsiveImage(siteSettings.heroPhoto || '/salon/hero.jpg');
+  const [heroLoaded, setHeroLoaded] = useState(false);
+
   usePageSeo({
     title: `${salonName} — ${siteSettings.heroTitle}`,
-    description: `${COPY.aboutOneLine} ${siteSettings.address}.`,
-    image: siteSettings.heroPhoto || '/salon/hero.jpg',
+    description: siteSettings.address.trim()
+      ? `${COPY.aboutOneLine} ${siteSettings.address.trim()}.`
+      : COPY.aboutOneLine,
+    image: heroImgData.src,
     canonicalPath: '/',
   });
 
@@ -153,11 +159,22 @@ export const HomePage: React.FC = () => {
           </div>
 
           <div className="relative z-10 w-full px-4 sm:px-6">
-            <div className="pm-hero-photo-clip w-full aspect-[3/2] max-h-[58svh] overflow-hidden bg-[#E6E3DD] rounded-[var(--r-md)]">
+            <div className="pm-hero-photo-clip relative w-full aspect-[3/2] max-h-[58svh] overflow-hidden bg-[#E6E3DD] rounded-[var(--r-md)]">
+              {!heroLoaded && (
+                <span aria-hidden="true" className="absolute inset-0 pm-skeleton" />
+              )}
               <img
-                src={siteSettings.heroPhoto || '/salon/hero.jpg'}
+                src={heroImgData.src}
+                srcSet={heroImgData.srcSet}
+                sizes="(max-width: 767px) 100vw, (max-width: 1200px) 100vw, 1200px"
                 alt={salonName}
-                className="pm-hero-photo-zoom w-full h-full object-cover object-center"
+                loading="eager"
+                fetchPriority="high"
+                decoding="async"
+                onLoad={() => setHeroLoaded(true)}
+                className={`pm-hero-photo-zoom w-full h-full object-cover object-center transition-opacity duration-300 ${
+                  heroLoaded ? 'opacity-100' : 'opacity-0'
+                }`}
               />
             </div>
           </div>
@@ -214,8 +231,8 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* Main Content Rhythm: 96px between sections */}
-      <div className="pt-24 space-y-24 pb-24">
+      {/* Main Content Rhythm: 24px above brand strip, 96px between sections */}
+      <div className="pt-6 space-y-24 pb-24">
         {/* 2. Brand logos strip */}
         <section className="max-w-[1440px] mx-auto px-4 sm:px-6">
           <BrandLogoStrip cars={publicCars} />

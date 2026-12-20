@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { CarPhotoPlaceholder } from '../components/CarPhotoPlaceholder';
 import { useApp } from '../context/AppContext';
 import { formatMileage, formatPrice, getCarUrl, getFirstCarPhoto } from '../utils/format';
+import { getResponsiveImage } from '../utils/responsiveImage';
 import { usePageSeo } from '../utils/seo';
 
 export const ComparePage: React.FC = () => {
@@ -64,14 +65,23 @@ export const ComparePage: React.FC = () => {
                 </th>
                 {compareCars.map((car) => {
                   const photo = getFirstCarPhoto(car);
+                  const imgData = photo ? getResponsiveImage(photo) : null;
                   return (
                     <th key={car.id} className="text-left py-4 px-4 font-normal min-w-[220px]">
-                      <div className="relative mb-3 aspect-[4/3] bg-[#E6E3DD] overflow-hidden">
+                      <div className="relative mb-3 aspect-[3/2] bg-[#ECE9E3] overflow-hidden rounded-[var(--r-md)]">
                         <Link to={getCarUrl(car)} className="block w-full h-full">
-                          {photo ? (
-                            <img src={photo} alt={car.title} className="w-full h-full object-cover object-center pm-car-photo" />
+                          {imgData ? (
+                            <img
+                              src={imgData.src}
+                              srcSet={imgData.srcSet}
+                              sizes="(max-width: 767px) 220px, 280px"
+                              alt={car.title}
+                              loading="lazy"
+                              decoding="async"
+                              className="w-full h-full object-cover object-center pm-car-photo"
+                            />
                           ) : (
-                            <CarPhotoPlaceholder compact={false} />
+                            <CarPhotoPlaceholder compact={false} label="Фото готовим" />
                           )}
                         </Link>
                         <button

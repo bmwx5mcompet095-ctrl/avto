@@ -200,9 +200,12 @@ export function downloadBookingIcs(params: {
   const summary = params.carTitle
     ? `${label}: ${params.carTitle} — ${SALON_NAME}`
     : `${label} — ${SALON_NAME}`;
-  const description = `Адрес: ${params.address}. Тел.: ${params.phone}`;
+  const descParts: string[] = [];
+  if (params.address.trim()) descParts.push(`Адрес: ${params.address.trim()}`);
+  if (params.phone.trim()) descParts.push(`Тел.: ${params.phone.trim()}`);
+  const description = descParts.join('. ');
 
-  const ics = [
+  const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     `PRODID:-//${SALON_NAME}//Booking//RU`,
@@ -212,11 +215,11 @@ export function downloadBookingIcs(params: {
     `DTSTART:${fmtUtc(startUtc)}`,
     `DTEND:${fmtUtc(endUtc)}`,
     `SUMMARY:${summary}`,
-    `LOCATION:${params.address}`,
-    `DESCRIPTION:${description}`,
-    'END:VEVENT',
-    'END:VCALENDAR',
-  ].join('\r\n');
+  ];
+  if (params.address.trim()) lines.push(`LOCATION:${params.address.trim()}`);
+  if (description) lines.push(`DESCRIPTION:${description}`);
+  lines.push('END:VEVENT', 'END:VCALENDAR');
+  const ics = lines.join('\r\n');
 
   const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -230,9 +233,9 @@ export function downloadBookingIcs(params: {
 }
 
 /**
- * Downscales an image file client-side to maxSide px (JPEG) before uploading to Storage.
+ * Downscales an image file client-side to maxSide px (WebP with JPEG fallback) before uploading to Storage.
  */
-export async function resizeImageFile(file: File, maxSide = 1600, quality = 0.85): Promise<Blob> {
+export async function resizeImageFile(file: File, maxSide = 1600, quality = 0.82): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -251,8 +254,18 @@ export async function resizeImageFile(file: File, maxSide = 1600, quality = 0.85
         }
         ctx.drawImage(img, 0, 0, width, height);
         canvas.toBlob(
-          (blob) => (blob ? resolve(blob) : resolve(file)),
-          'image/jpeg',
+          (webpBlob) => {
+            if (webpBlob && webpBlob.type === 'image/webp') {
+              resolve(webpBlob);
+              return;
+            }
+            canvas.toBlob(
+              (jpegBlob) => (jpegBlob ? resolve(jpegBlob) : resolve(file)),
+              'image/jpeg',
+              quality
+            );
+          },
+          'image/webp',
           quality
         );
       };

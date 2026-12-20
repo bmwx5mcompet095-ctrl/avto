@@ -6,6 +6,7 @@ import {
 import { Copy, Plus, Trash2, Upload } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { cars as seedCars } from '../data/cars';
+import { buildPhoneHref } from '../data/config';
 import {
   deleteBlockedSlotAdmin,
   deleteLeadAdmin,
@@ -642,7 +643,7 @@ export const AdminPage: React.FC = () => {
               <div className="space-y-3">
                 <label className="inline-flex items-center gap-2 h-10 px-4 border border-[#0B0B0C] text-[13px] cursor-pointer">
                   <Upload size={15} strokeWidth={1.5} />
-                  <span>{uploadingPhoto ? 'Загрузка...' : 'Загрузить фото (сжатие ≤1600px)'}</span>
+                  <span>{uploadingPhoto ? 'Загрузка...' : 'Загрузить фото (WebP ≤1600px)'}</span>
                   <input type="file" accept="image/*" multiple onChange={handlePhotoUpload} className="sr-only" />
                 </label>
 
@@ -650,7 +651,13 @@ export const AdminPage: React.FC = () => {
                   <div className="flex flex-wrap gap-3">
                     {editingCar.photos.map((p, idx) => (
                       <div key={`${p.src}-${idx}`} className="relative w-24 h-16 bg-[#E6E3DD] overflow-hidden">
-                        <img src={p.src} alt="" className="w-full h-full object-cover" />
+                        <img
+                          src={p.src}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          className="w-full h-full object-cover"
+                        />
                         <button
                           type="button"
                           onClick={() =>
@@ -1051,7 +1058,26 @@ export const AdminPage: React.FC = () => {
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            await saveSiteSettingsAdmin(settingsDraft);
+            const phoneDisplay = settingsDraft.phoneDisplay.trim();
+            const normalized: SiteSettings = {
+              ...settingsDraft,
+              salonName: settingsDraft.salonName.trim(),
+              heroTitle: settingsDraft.heroTitle.trim(),
+              address: settingsDraft.address.trim(),
+              phoneDisplay,
+              phoneHref: buildPhoneHref(phoneDisplay),
+              whatsappNumber: settingsDraft.whatsappNumber.replace(/\D/g, ''),
+              telegramUsername: settingsDraft.telegramUsername.trim().replace(/^@/, ''),
+              email: settingsDraft.email.trim(),
+              testdriveNote: settingsDraft.testdriveNote.trim(),
+              legalName: settingsDraft.legalName.trim(),
+              inn: settingsDraft.inn.trim(),
+              ogrn: settingsDraft.ogrn.trim(),
+              brandColor: settingsDraft.brandColor.trim(),
+              metrikaId: settingsDraft.metrikaId.trim(),
+            };
+            await saveSiteSettingsAdmin(normalized);
+            setSettingsDraft(normalized);
             await refreshCatalog();
             showToast('Настройки сохранены');
           }}

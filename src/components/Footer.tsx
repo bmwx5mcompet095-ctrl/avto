@@ -16,6 +16,10 @@ const FOOTER_LINKS = [
 export const Footer: React.FC = () => {
   const { siteSettings } = useApp();
   const legalLines = getLegalRequisitesLines(siteSettings);
+  const hasAddress = Boolean(siteSettings.address.trim());
+  const hasHours = Boolean(siteSettings.hours.trim());
+  const hasPhone = Boolean(siteSettings.phoneDisplay.trim() && siteSettings.phoneHref.trim());
+  const hasEmail = Boolean(siteSettings.email.trim());
 
   return (
     <footer className="border-t border-[rgba(11,11,12,0.14)] bg-[#F4F2EE] text-[#0B0B0C]">
@@ -25,10 +29,12 @@ export const Footer: React.FC = () => {
       >
         <div className="md:col-span-4 space-y-3">
           <BrandLogo surface="light" label={siteSettings.salonName} />
-          <p className="text-[14px] text-[#5C5A55] max-w-[40ch] leading-[20px]">
-            {siteSettings.address}
-          </p>
-          <p className="text-[14px] text-[#5C5A55]">{siteSettings.hours}</p>
+          {hasAddress && (
+            <p className="text-[14px] text-[#5C5A55] max-w-[40ch] leading-[20px]">
+              {siteSettings.address}
+            </p>
+          )}
+          {hasHours && <p className="text-[14px] text-[#5C5A55]">{siteSettings.hours}</p>}
         </div>
 
         <nav aria-label="Ссылки в подвале" className="md:col-span-4 flex flex-col gap-2">
@@ -44,19 +50,23 @@ export const Footer: React.FC = () => {
         </nav>
 
         <div className="md:col-span-4 space-y-3">
-          <a
-            href={siteSettings.phoneHref}
-            onClick={() => trackEvent('call_click', { source: 'footer' })}
-            className="block text-[20px] font-medium tabular-nums hover:opacity-70 transition-opacity"
-          >
-            {siteSettings.phoneDisplay}
-          </a>
-          <a
-            href={`mailto:${siteSettings.email}`}
-            className="block text-[14px] text-[#5C5A55] hover:text-[#0B0B0C] transition-colors"
-          >
-            {siteSettings.email}
-          </a>
+          {hasPhone && (
+            <a
+              href={siteSettings.phoneHref}
+              onClick={() => trackEvent('call_click', { source: 'footer' })}
+              className="block text-[20px] font-medium tabular-nums hover:opacity-70 transition-opacity"
+            >
+              {siteSettings.phoneDisplay}
+            </a>
+          )}
+          {hasEmail && (
+            <a
+              href={`mailto:${siteSettings.email}`}
+              className="block text-[14px] text-[#5C5A55] hover:text-[#0B0B0C] transition-colors"
+            >
+              {siteSettings.email}
+            </a>
+          )}
           {legalLines.length > 0 && (
             <p className="text-[12px] text-[#5C5A55] tabular-nums pt-2">
               {legalLines.join(' · ')}

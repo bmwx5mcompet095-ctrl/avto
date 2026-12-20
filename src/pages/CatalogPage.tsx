@@ -12,7 +12,7 @@ import { useApp } from '../context/AppContext';
 import { COLOR_SWATCHES, SALON_NAME } from '../data/config';
 import { BodyType, DriveType, FuelType, TransmissionType } from '../types/car';
 import { calculateCredit, getCreditRatePercent } from '../utils/credit.js';
-import { formatMileage, formatPrice } from '../utils/format';
+import { formatMileage, formatPrice, hasRealCarPhotos } from '../utils/format';
 import { usePageSeo } from '../utils/seo';
 
 const BODY_OPTIONS: BodyType[] = ['Внедорожник', 'Купе-кроссовер', 'Купе', 'Седан', 'Лифтбек'];
@@ -181,6 +181,10 @@ export const CatalogPage: React.FC = () => {
     });
 
     return [...list].sort((a, b) => {
+      const aHasPhoto = hasRealCarPhotos(a) ? 1 : 0;
+      const bHasPhoto = hasRealCarPhotos(b) ? 1 : 0;
+      if (aHasPhoto !== bHasPhoto) return bHasPhoto - aHasPhoto;
+
       switch (sort) {
         case 'price_asc':
           return a.price - b.price;

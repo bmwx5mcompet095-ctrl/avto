@@ -29,21 +29,25 @@ function setMetaContent(
 
 export function getAutoDealerSchema(): Record<string, unknown> {
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
-  return {
+  const schema: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'AutoDealer',
     name: SALON_NAME,
     url: origin,
-    telephone: SALON_PHONE,
-    email: SALON_EMAIL,
-    image: `${origin}/salon/hero.jpg`,
-    address: {
-      '@type': 'PostalAddress',
-      streetAddress: SALON_ADDRESS,
-      addressLocality: SALON_CITY,
-      addressCountry: 'RU',
-    },
+    image: `${origin}/salon/hero-1200.webp`,
   };
+  if (SALON_PHONE.trim()) schema.telephone = SALON_PHONE.trim();
+  if (SALON_EMAIL.trim()) schema.email = SALON_EMAIL.trim();
+  if (SALON_ADDRESS.trim() || SALON_CITY.trim()) {
+    const address: Record<string, unknown> = {
+      '@type': 'PostalAddress',
+      addressCountry: 'RU',
+    };
+    if (SALON_ADDRESS.trim()) address.streetAddress = SALON_ADDRESS.trim();
+    if (SALON_CITY.trim()) address.addressLocality = SALON_CITY.trim();
+    schema.address = address;
+  }
+  return schema;
 }
 
 export function getCarProductSchema(car: Car): Record<string, unknown> {
@@ -58,6 +62,11 @@ export function getCarProductSchema(car: Car): Record<string, unknown> {
   };
 
   const firstPhoto = car.photos.find((p) => !p.isPlaceholder)?.src;
+  const seller: Record<string, unknown> = {
+    '@type': 'AutoDealer',
+    name: SALON_NAME,
+  };
+  if (SALON_ADDRESS.trim()) seller.address = SALON_ADDRESS.trim();
 
   return {
     '@context': 'https://schema.org',
@@ -88,11 +97,7 @@ export function getCarProductSchema(car: Car): Record<string, unknown> {
       priceCurrency: 'RUB',
       availability: availabilityMap[car.status],
       url,
-      seller: {
-        '@type': 'AutoDealer',
-        name: SALON_NAME,
-        address: SALON_ADDRESS,
-      },
+      seller,
     },
   };
 }

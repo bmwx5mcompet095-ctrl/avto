@@ -42,10 +42,10 @@ export const DualRangeSlider: React.FC<DualRangeSliderProps> = ({
             return (
               <div
                 key={i}
-                className="flex-1 rounded-t-[2px] transition-colors duration-150"
+                className="flex-1 min-w-[4px] rounded-t-[1px] transition-colors duration-150"
                 style={{
                   height: `${heightPct}%`,
-                  backgroundColor: active ? 'rgba(11,11,12,0.55)' : 'rgba(11,11,12,0.12)',
+                  backgroundColor: active ? 'var(--ink)' : '#D5D1C9',
                 }}
               />
             );

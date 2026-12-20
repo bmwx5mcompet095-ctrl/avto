@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { CarPhoto } from '../types/car';
 import { getActiveTransitionCarId } from '../utils/transition';
+import { getResponsiveImage } from '../utils/responsiveImage';
 import { CarPhotoPlaceholder } from './CarPhotoPlaceholder';
 
 interface GalleryProps {
@@ -14,6 +15,7 @@ export const Gallery: React.FC<GalleryProps> = ({ carId, photos, title }) => {
   const realPhotos = photos.filter((p) => p?.src && !p.isPlaceholder);
   const [index, setIndex] = useState(0);
   const [loadedMap, setLoadedMap] = useState<Record<number, boolean>>({});
+  const [verticalMap, setVerticalMap] = useState<Record<number, boolean>>({});
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
   // Lightbox swipe-down-to-close state
@@ -29,6 +31,7 @@ export const Gallery: React.FC<GalleryProps> = ({ carId, photos, title }) => {
   useEffect(() => {
     setIndex(0);
     setLoadedMap({});
+    setVerticalMap({});
     if (scrollerRef.current) {
       scrollerRef.current.scrollTo({ left: 0, behavior: 'auto' });
     }
@@ -64,7 +67,9 @@ export const Gallery: React.FC<GalleryProps> = ({ carId, photos, title }) => {
   if (realPhotos.length === 0) {
     return (
       <div className="w-full px-4 md:px-0">
-        <CarPhotoPlaceholder compact={true} label="Фотографии автомобиля — по запросу" />
+        <div className="aspect-[3/2] w-full overflow-hidden rounded-[var(--r-md)]">
+          <CarPhotoPlaceholder compact={false} label="Фото готовим" />
+        </div>
       </div>
     );
   }
@@ -112,6 +117,7 @@ export const Gallery: React.FC<GalleryProps> = ({ carId, photos, title }) => {
 
   const lbScale = Math.max(0.76, 1 - Math.max(0, lbDragY) / 900);
   const lbOpacity = Math.max(0.25, 1 - Math.max(0, lbDragY) / 520);
+  const activeLbImg = getResponsiveImage(realPhotos[index]?.src || '');
 
   return (
     <>
@@ -123,41 +129,66 @@ export const Gallery: React.FC<GalleryProps> = ({ carId, photos, title }) => {
             className="flex w-full h-full overflow-x-auto snap-x snap-mandatory scrollbar-hide"
             style={{ WebkitOverflowScrolling: 'touch' }}
           >
-            {realPhotos.map((photo, idx) => (
-              <button
-                key={`${photo.src}-${idx}`}
-                type="button"
-                onClick={() => {
-                  setIndex(idx);
-                  setLightboxOpen(true);
-                }}
-                aria-label={`Открыть фото ${idx + 1} из ${realPhotos.length}`}
-                className="relative w-full h-full shrink-0 snap-center overflow-hidden cursor-zoom-in block bg-[#ECE9E3]"
-              >
-                {!loadedMap[idx] && (
-                  <span aria-hidden="true" className="absolute inset-0 pm-skeleton" />
-                )}
-                <img
-                  src={photo.src}
-                  alt={`${title} — фото ${idx + 1}`}
-                  loading={idx === 0 ? 'eager' : 'lazy'}
-                  onLoad={() =>
-                    setLoadedMap((prev) => (prev[idx] ? prev : { ...prev, [idx]: true }))
-                  }
-                  style={
-                    idx === 0 && isTransitionTarget
-                      ? { viewTransitionName: 'pm-car-hero-photo' }
-                      : undefined
-                  }
-                  className={`w-full h-full object-contain object-center pm-car-photo transition-opacity duration-300 ${
-                    loadedMap[idx] ? 'opacity-100' : 'opacity-0'
-                  }`}
-                />
-              </button>
-            ))}
+            {realPhotos.map((photo, idx) => {
+              const imgData = getResponsiveImage(photo.src);
+              const isVertical = Boolean(verticalMap[idx]);
+              return (
+                <button
+                  key={`${photo.src}-${idx}`}
+                  type="button"
+                  onClick={() => {
+                    setIndex(idx);
+                    setLightboxOpen(true);
+                  }}
+                  aria-label={`Открыть фото ${idx + 1} из ${realPhotos.length}`}
+                  className="relative w-full h-full shrink-0 snap-center overflow-hidden cursor-zoom-in block bg-[#ECE9E3]"
+                >
+                  {!loadedMap[idx] && (
+                    <span aria-hidden="true" className="absolute inset-0 pm-skeleton z-10" />
+                  )}
+                  {isVertical && (
+                    <img
+                      src={imgData.src}
+                      srcSet={imgData.srcSet}
+                      sizes="(max-width: 1024px) 100vw, 800px"
+                      alt=""
+                      aria-hidden="true"
+                      loading={idx === 0 ? 'eager' : 'lazy'}
+                      decoding="async"
+                      className="absolute inset-0 w-full h-full object-cover object-center scale-110 blur-xl brightness-90 pointer-events-none"
+                    />
+                  )}
+                  <img
+                    src={imgData.src}
+                    srcSet={imgData.srcSet}
+                    sizes="(max-width: 1024px) 100vw, 800px"
+                    alt={`${title} — фото ${idx + 1}`}
+                    loading={idx === 0 ? 'eager' : 'lazy'}
+                    fetchPriority={idx === 0 ? 'high' : undefined}
+                    decoding="async"
+                    onLoad={(e) => {
+                      const img = e.currentTarget;
+                      const vertical = img.naturalHeight > img.naturalWidth;
+                      setLoadedMap((prev) => (prev[idx] ? prev : { ...prev, [idx]: true }));
+                      setVerticalMap((prev) =>
+                        prev[idx] === vertical ? prev : { ...prev, [idx]: vertical }
+                      );
+                    }}
+                    style={
+                      idx === 0 && isTransitionTarget
+                        ? { viewTransitionName: 'pm-car-hero-photo' }
+                        : undefined
+                    }
+                    className={`relative z-[1] w-full h-full object-center pm-car-photo transition-opacity duration-300 ${
+                      isVertical ? 'object-contain' : 'object-cover'
+                    } ${loadedMap[idx] ? 'opacity-100' : 'opacity-0'}`}
+                  />
+                </button>
+              );
+            })}
           </div>
 
-          <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 bg-[#0B0B0C]/78 text-[#F4F2EE] px-2.5 py-1.5 rounded-full text-[12px] leading-none tabular-nums pointer-events-none overflow-hidden">
+          <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 bg-[#0B0B0C]/78 text-[#F4F2EE] px-2.5 py-1.5 rounded-full text-[12px] leading-none tabular-nums pointer-events-none overflow-hidden z-[2]">
             <span key={index} className="pm-counter-fade inline-block">
               {index + 1} / {realPhotos.length}
             </span>
@@ -172,6 +203,7 @@ export const Gallery: React.FC<GalleryProps> = ({ carId, photos, title }) => {
           >
             {realPhotos.map((photo, idx) => {
               const active = idx === index;
+              const imgData = getResponsiveImage(photo.src);
               return (
                 <button
                   key={`${photo.src}-strip-${idx}`}
@@ -189,9 +221,12 @@ export const Gallery: React.FC<GalleryProps> = ({ carId, photos, title }) => {
                   }`}
                 >
                   <img
-                    src={photo.src}
+                    src={imgData.src}
+                    srcSet={imgData.srcSet}
+                    sizes="92px"
                     alt=""
                     loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover object-center pm-car-photo"
                   />
                 </button>
@@ -236,7 +271,9 @@ export const Gallery: React.FC<GalleryProps> = ({ carId, photos, title }) => {
             className="flex-1 flex items-center justify-center min-h-0 py-4 overflow-hidden touch-none"
           >
             <img
-              src={realPhotos[index]?.src}
+              src={activeLbImg.src}
+              srcSet={activeLbImg.srcSet}
+              sizes="100vw"
               alt={`${title} — фото ${index + 1}`}
               style={{
                 transform: `translate3d(0, ${lbDragY}px, 0) scale(${lbScale})`,
@@ -248,18 +285,29 @@ export const Gallery: React.FC<GalleryProps> = ({ carId, photos, title }) => {
           </div>
 
           <div className="flex items-center justify-center gap-2 overflow-x-auto scrollbar-hide">
-            {realPhotos.map((p, i) => (
-              <button
-                key={`${p.src}-thumb-${i}`}
-                type="button"
-                onClick={() => setIndex(i)}
-                className={`pressable w-16 aspect-[3/2] shrink-0 overflow-hidden rounded-[8px] border transition-opacity cursor-pointer ${
-                  i === index ? 'border-[#F4F2EE] opacity-100' : 'border-transparent opacity-50 hover:opacity-85'
-                }`}
-              >
-                <img src={p.src} alt="" className="w-full h-full object-cover object-center pm-car-photo" />
-              </button>
-            ))}
+            {realPhotos.map((p, i) => {
+              const thumbImg = getResponsiveImage(p.src);
+              return (
+                <button
+                  key={`${p.src}-thumb-${i}`}
+                  type="button"
+                  onClick={() => setIndex(i)}
+                  className={`pressable w-16 aspect-[3/2] shrink-0 overflow-hidden rounded-[8px] border transition-opacity cursor-pointer ${
+                    i === index ? 'border-[#F4F2EE] opacity-100' : 'border-transparent opacity-50 hover:opacity-85'
+                  }`}
+                >
+                  <img
+                    src={thumbImg.src}
+                    srcSet={thumbImg.srcSet}
+                    sizes="64px"
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-full object-cover object-center pm-car-photo"
+                  />
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

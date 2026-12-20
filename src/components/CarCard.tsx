@@ -6,6 +6,7 @@ import { Car } from '../types/car';
 import { formatMileage, formatPrice, getCarUrl, getFirstCarPhoto } from '../utils/format';
 import { getActiveTransitionCarId, navigateWithCarTransition } from '../utils/transition';
 import { useReveal } from '../hooks/useReveal';
+import { getResponsiveImage } from '../utils/responsiveImage';
 import { CarPhotoPlaceholder } from './CarPhotoPlaceholder';
 
 interface CarCardProps {
@@ -32,8 +33,13 @@ export const CarCard: React.FC<CarCardProps> = ({
   const fav = isFavorite(car.id);
   const compared = isCompared(car.id);
   const photo = getFirstCarPhoto(car);
+  const imgData = photo ? getResponsiveImage(photo) : null;
   const url = getCarUrl(car);
   const isTransitionSource = getActiveTransitionCarId() === car.id;
+  const sizesAttr =
+    variant === 'showcase'
+      ? '(max-width: 767px) 84vw, (max-width: 1200px) 50vw, 480px'
+      : '(max-width: 767px) 50vw, (max-width: 1200px) 33vw, 400px';
 
   const metaLine =
     subtitleOverride ||
@@ -63,23 +69,22 @@ export const CarCard: React.FC<CarCardProps> = ({
         <Link
           to={url}
           onClick={handleCardNavigate}
-          className={`relative block w-full overflow-hidden rounded-[var(--r-md)] ${
-            photo
-              ? variant === 'showcase'
-                ? 'aspect-[4/3] bg-[#ECE9E3]'
-                : 'aspect-[3/2] bg-[#ECE9E3]'
-              : ''
+          className={`relative block w-full overflow-hidden rounded-[var(--r-md)] bg-[#ECE9E3] ${
+            variant === 'showcase' ? 'aspect-[4/3]' : 'aspect-[3/2]'
           }`}
         >
-          {photo ? (
+          {imgData ? (
             <>
               {!imgLoaded && (
                 <span aria-hidden="true" className="absolute inset-0 pm-skeleton" />
               )}
               <img
-                src={photo}
+                src={imgData.src}
+                srcSet={imgData.srcSet}
+                sizes={sizesAttr}
                 alt={car.title}
                 loading="lazy"
+                decoding="async"
                 onLoad={() => setImgLoaded(true)}
                 style={
                   isTransitionSource
@@ -92,7 +97,7 @@ export const CarCard: React.FC<CarCardProps> = ({
               />
             </>
           ) : (
-            <CarPhotoPlaceholder compact={true} />
+            <CarPhotoPlaceholder compact={false} label="Фото готовим" />
           )}
         </Link>
 

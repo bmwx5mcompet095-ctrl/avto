@@ -200,22 +200,32 @@ export const Header: React.FC = () => {
             )}
           </nav>
 
-          <div
-            className="pm-menu-item-in max-w-[1440px] w-full mx-auto px-4 sm:px-6 pt-6 border-t border-[rgba(11,11,12,0.14)] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-            style={{ animationDelay: `${(MENU_ITEMS.length + 1) * 60}ms` }}
-          >
-            <div className="space-y-1">
-              <p className="text-[14px] text-[#0B0B0C]">{siteSettings.address}</p>
-              <p className="text-[14px] text-[#5C5A55]">{siteSettings.hours}</p>
-            </div>
-            <a
-              href={siteSettings.phoneHref}
-              onClick={() => trackEvent('call_click', { source: 'menu' })}
-              className="pressable btn-primary h-14 px-8 text-[15px] font-semibold inline-flex items-center justify-center tabular-nums whitespace-nowrap"
+          {(siteSettings.address.trim() || siteSettings.hours.trim() || (siteSettings.phoneDisplay.trim() && siteSettings.phoneHref.trim())) && (
+            <div
+              className="pm-menu-item-in max-w-[1440px] w-full mx-auto px-4 sm:px-6 pt-6 border-t border-[rgba(11,11,12,0.14)] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              style={{ animationDelay: `${(MENU_ITEMS.length + 1) * 60}ms` }}
             >
-              {siteSettings.phoneDisplay}
-            </a>
-          </div>
+              {(siteSettings.address.trim() || siteSettings.hours.trim()) && (
+                <div className="space-y-1">
+                  {siteSettings.address.trim() && (
+                    <p className="text-[14px] text-[#0B0B0C]">{siteSettings.address}</p>
+                  )}
+                  {siteSettings.hours.trim() && (
+                    <p className="text-[14px] text-[#5C5A55]">{siteSettings.hours}</p>
+                  )}
+                </div>
+              )}
+              {siteSettings.phoneDisplay.trim() && siteSettings.phoneHref.trim() && (
+                <a
+                  href={siteSettings.phoneHref}
+                  onClick={() => trackEvent('call_click', { source: 'menu' })}
+                  className="pressable btn-primary h-14 px-8 text-[15px] font-semibold inline-flex items-center justify-center tabular-nums whitespace-nowrap"
+                >
+                  {siteSettings.phoneDisplay}
+                </a>
+              )}
+            </div>
+          )}
         </div>
       )}
     </>

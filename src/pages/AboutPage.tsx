@@ -2,12 +2,13 @@ import React from 'react';
 import { SalonImage } from '../components/SalonImage';
 import { useApp } from '../context/AppContext';
 import { ABOUT_DATA } from '../data/about';
-import { getLegalRequisitesLines, MAP_LINKS, TEAM } from '../data/config';
+import { buildMapLinks, getLegalRequisitesLines, TEAM } from '../data/config';
 import { usePageSeo } from '../utils/seo';
 
 export const AboutPage: React.FC = () => {
   const { siteSettings } = useApp();
   const legalLines = getLegalRequisitesLines(siteSettings);
+  const mapLinks = buildMapLinks(siteSettings.address);
 
   usePageSeo({
     title: `О салоне — ${siteSettings.salonName}`,
@@ -80,34 +81,38 @@ export const AboutPage: React.FC = () => {
           </section>
         )}
 
-        {/* Reviews link (no invented rating!) & Legal requisites */}
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-10 pt-8 border-t border-[rgba(11,11,12,0.14)]">
-          <div className="space-y-3">
-            <h2 className="text-[20px] font-medium">Отзывы клиентов</h2>
-            <p className="text-[14px] text-[#5C5A55] max-w-[46ch]">
-              Актуальные отзывы о работе салона доступны на внешней площадке без редактирования.
-            </p>
-            <a
-              href={MAP_LINKS.yandexReviews}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-block text-[14px] underline underline-offset-4"
-            >
-              Открыть отзывы на Яндекс Картах →
-            </a>
-          </div>
-
-          {legalLines.length > 0 && (
-            <div className="space-y-2">
-              <h2 className="text-[20px] font-medium">Реквизиты</h2>
-              <div className="text-[14px] text-[#5C5A55] space-y-1 tabular-nums">
-                {legalLines.map((line) => (
-                  <p key={line}>{line}</p>
-                ))}
+        {/* Reviews link (only when address is set) & Legal requisites */}
+        {(mapLinks || legalLines.length > 0) && (
+          <section className="grid grid-cols-1 md:grid-cols-2 gap-10 pt-8 border-t border-[rgba(11,11,12,0.14)]">
+            {mapLinks && (
+              <div className="space-y-3">
+                <h2 className="text-[20px] font-medium">Отзывы клиентов</h2>
+                <p className="text-[14px] text-[#5C5A55] max-w-[46ch]">
+                  Актуальные отзывы о работе салона доступны на внешней площадке без редактирования.
+                </p>
+                <a
+                  href={mapLinks.yandexReviews}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-block text-[14px] underline underline-offset-4"
+                >
+                  Открыть отзывы на Яндекс Картах →
+                </a>
               </div>
-            </div>
-          )}
-        </section>
+            )}
+
+            {legalLines.length > 0 && (
+              <div className="space-y-2">
+                <h2 className="text-[20px] font-medium">Реквизиты</h2>
+                <div className="text-[14px] text-[#5C5A55] space-y-1 tabular-nums">
+                  {legalLines.map((line) => (
+                    <p key={line}>{line}</p>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+        )}
       </div>
     </div>
   );
