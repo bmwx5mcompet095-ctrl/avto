@@ -41,20 +41,20 @@ export const CookieNotice: React.FC = () => {
     <div
       role="region"
       aria-label="Уведомление о cookie"
-      className="fixed left-3 sm:left-6 z-30 max-w-[calc(100vw-24px)] sm:max-w-[340px] bg-[#F4F2EE] text-[#0B0B0C] border border-[rgba(11,11,12,0.18)] px-4 py-3 pm-fade-in-300"
+      className="fixed left-3 sm:left-6 z-30 max-w-[calc(100vw-24px)] sm:max-w-[340px] bg-[#F4F2EE]/95 backdrop-blur-md text-[#0B0B0C] border border-[rgba(11,11,12,0.16)] rounded-[var(--r-sm)] px-4 py-3 pm-fade-in-300"
       style={{ bottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}
     >
       <div className="flex items-center justify-between gap-4">
         <p className="text-[12px] leading-[17px] text-[#0B0B0C]">
           Используем cookie.{' '}
-          <Link to="/privacy" className="underline underline-offset-2 text-[#5C5A55] hover:text-[#0B0B0C]">
+          <Link to="/privacy" className="link-draw text-[#5C5A55] hover:text-[#0B0B0C]">
             Подробнее
           </Link>
         </p>
         <button
           type="button"
           onClick={accept}
-          className="text-[12px] font-medium text-[#0B0B0C] border border-[#0B0B0C] px-2.5 py-1 hover:bg-[#0B0B0C] hover:text-[#F4F2EE] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="pressable btn-outline text-[12px] font-medium px-3 py-1.5 whitespace-nowrap shrink-0 cursor-pointer"
         >
           Понятно
         </button>

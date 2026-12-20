@@ -82,6 +82,8 @@ interface AppContextValue {
   bookingPayload: ViewingBookingPayload;
   openBooking: (payload?: ViewingBookingPayload) => void;
   closeBooking: () => void;
+  toastMessage: string;
+  showToast: (message: string) => void;
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
@@ -100,6 +102,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [bookingOpen, setBookingOpen] = useState(false);
   const [bookingPayload, setBookingPayload] = useState<ViewingBookingPayload>({});
+  const [toastMessage, setToastMessage] = useState('');
+  const toastTimerRef = React.useRef<number | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    setToastMessage(message);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMessage('');
+    }, 2200);
+  }, []);
 
   useEffect(() => {
     void testConnection();
@@ -181,10 +193,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const toggleFavorite = useCallback((carId: string) => {
-    setFavorites((prev) =>
-      prev.includes(carId) ? prev.filter((id) => id !== carId) : [...prev, carId]
-    );
-  }, []);
+    setFavorites((prev) => {
+      const exists = prev.includes(carId);
+      showToast(exists ? 'Убрано из избранного' : 'Добавлено в избранное');
+      return exists ? prev.filter((id) => id !== carId) : [...prev, carId];
+    });
+  }, [showToast]);
 
   const isFavorite = useCallback((carId: string) => favorites.includes(carId), [favorites]);
 
@@ -246,6 +260,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       bookingPayload,
       openBooking,
       closeBooking,
+      toastMessage,
+      showToast,
     }),
     [
       authReady,
@@ -274,6 +290,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       bookingPayload,
       openBooking,
       closeBooking,
+      toastMessage,
+      showToast,
     ]
   );
 

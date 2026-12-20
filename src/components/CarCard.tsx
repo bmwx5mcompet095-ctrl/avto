@@ -5,6 +5,7 @@ import { useApp } from '../context/AppContext';
 import { Car } from '../types/car';
 import { formatMileage, formatPrice, getCarUrl, getFirstCarPhoto } from '../utils/format';
 import { getActiveTransitionCarId, navigateWithCarTransition } from '../utils/transition';
+import { useReveal } from '../hooks/useReveal';
 import { CarPhotoPlaceholder } from './CarPhotoPlaceholder';
 
 interface CarCardProps {
@@ -12,6 +13,7 @@ interface CarCardProps {
   variant?: 'showcase' | 'catalog';
   compact?: boolean;
   subtitleOverride?: string;
+  revealDelay?: number;
 }
 
 export const CarCard: React.FC<CarCardProps> = ({
@@ -19,10 +21,13 @@ export const CarCard: React.FC<CarCardProps> = ({
   variant = 'catalog',
   compact = false,
   subtitleOverride,
+  revealDelay = 0,
 }) => {
   const { isFavorite, toggleFavorite, isCompared, toggleCompare } = useApp();
   const navigate = useNavigate();
   const [imgLoaded, setImgLoaded] = useState(false);
+  const [heartTick, setHeartTick] = useState(0);
+  const { ref: revealRef, visible } = useReveal<HTMLElement>(revealDelay);
 
   const fav = isFavorite(car.id);
   const compared = isCompared(car.id);
@@ -42,13 +47,23 @@ export const CarCard: React.FC<CarCardProps> = ({
     navigateWithCarTransition(car.id, () => navigate(url));
   };
 
+  const handleFavorite = () => {
+    setHeartTick((n) => n + 1);
+    toggleFavorite(car.id);
+  };
+
   return (
-    <article className="flex flex-col min-w-0 group transition-transform duration-150 active:scale-[0.98]">
+    <article
+      ref={revealRef}
+      className={`flex flex-col min-w-0 group card-press pm-reveal ${
+        visible ? '' : 'pm-reveal-hidden'
+      }`}
+    >
       <div className="relative">
         <Link
           to={url}
           onClick={handleCardNavigate}
-          className={`relative block w-full overflow-hidden ${
+          className={`relative block w-full overflow-hidden rounded-[var(--r-md)] ${
             photo
               ? variant === 'showcase'
                 ? 'aspect-[4/3] bg-[#ECE9E3]'
@@ -71,7 +86,7 @@ export const CarCard: React.FC<CarCardProps> = ({
                     ? { viewTransitionName: 'pm-car-hero-photo' }
                     : undefined
                 }
-                className={`w-full h-full object-cover object-center pm-car-photo transition-[transform,opacity] duration-500 ease-out group-hover:scale-[1.03] ${
+                className={`w-full h-full object-cover object-center pm-car-photo card-img ${
                   imgLoaded ? 'opacity-100' : 'opacity-0'
                 }`}
               />
@@ -84,16 +99,19 @@ export const CarCard: React.FC<CarCardProps> = ({
         {variant === 'catalog' && photo && (
           <button
             type="button"
-            onClick={() => toggleFavorite(car.id)}
+            onClick={handleFavorite}
             aria-label={fav ? 'Убрать из избранного' : 'В избранное'}
-            className={`absolute ${
+            aria-pressed={fav}
+            className={`pressable btn-circle absolute ${
               compact ? 'top-2 right-2 w-8 h-8' : 'top-3 right-3 w-10 h-10'
-            } bg-[#F4F2EE]/90 border border-[rgba(11,11,12,0.14)] inline-flex items-center justify-center text-[#0B0B0C] hover:bg-[#F4F2EE] cursor-pointer`}
+            } bg-[#F4F2EE]/90 border border-[rgba(11,11,12,0.14)] inline-flex items-center justify-center text-[#0B0B0C] cursor-pointer`}
           >
             <Heart
+              key={heartTick}
               size={compact ? 15 : 18}
               strokeWidth={1.5}
-              fill={fav ? '#0B0B0C' : 'none'}
+              fill={fav ? 'currentColor' : 'none'}
+              className={heartTick > 0 ? 'pm-heart-pop' : undefined}
             />
           </button>
         )}
@@ -137,13 +155,35 @@ export const CarCard: React.FC<CarCardProps> = ({
             <button
               type="button"
               onClick={() => toggleCompare(car.id)}
-              className={`text-[12px] shrink-0 underline-offset-4 cursor-pointer ${
+              aria-pressed={compared}
+              className={`pressable inline-flex items-center gap-1.5 text-[12px] shrink-0 cursor-pointer ${
                 compared
-                  ? 'text-[#0B0B0C] font-medium underline'
-                  : 'text-[#5C5A55] hover:text-[#0B0B0C] hover:underline'
+                  ? 'text-[#0B0B0C] font-medium'
+                  : 'text-[#5C5A55] hover:text-[#0B0B0C]'
               }`}
             >
-              {compared ? 'В сравнении' : 'Сравнить'}
+              <span
+                aria-hidden="true"
+                className={`w-3.5 h-3.5 rounded-[4px] border inline-flex items-center justify-center transition-colors duration-200 ${
+                  compared
+                    ? 'bg-[#0B0B0C] border-[#0B0B0C] text-[#F4F2EE]'
+                    : 'border-[rgba(11,11,12,0.3)] bg-transparent'
+                }`}
+              >
+                {compared && (
+                  <svg viewBox="0 0 16 16" className="w-2.5 h-2.5" fill="none">
+                    <path
+                      d="M3.5 8.5L6.5 11.5L12.5 4.5"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="pm-check-draw"
+                    />
+                  </svg>
+                )}
+              </span>
+              <span>{compared ? 'В сравнении' : 'Сравнить'}</span>
             </button>
           )}
         </div>

@@ -15,6 +15,13 @@ export const Gallery: React.FC<GalleryProps> = ({ carId, photos, title }) => {
   const [index, setIndex] = useState(0);
   const [loadedMap, setLoadedMap] = useState<Record<number, boolean>>({});
   const [lightboxOpen, setLightboxOpen] = useState(false);
+
+  // Lightbox swipe-down-to-close state
+  const lbDragStartY = useRef<number | null>(null);
+  const lbDragStartTime = useRef<number>(0);
+  const [lbDragY, setLbDragY] = useState(0);
+  const [lbDragging, setLbDragging] = useState(false);
+
   const scrollerRef = useRef<HTMLDivElement>(null);
   const thumbRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const isTransitionTarget = getActiveTransitionCarId() === carId;
@@ -35,14 +42,23 @@ export const Gallery: React.FC<GalleryProps> = ({ carId, photos, title }) => {
   }, [index]);
 
   useEffect(() => {
-    if (!lightboxOpen) return;
+    if (!lightboxOpen) {
+      setLbDragY(0);
+      setLbDragging(false);
+      return;
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setLightboxOpen(false);
       if (e.key === 'ArrowRight') setIndex((i) => Math.min(realPhotos.length - 1, i + 1));
       if (e.key === 'ArrowLeft') setIndex((i) => Math.max(0, i - 1));
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+    };
   }, [lightboxOpen, realPhotos.length]);
 
   if (realPhotos.length === 0) {
@@ -71,14 +87,41 @@ export const Gallery: React.FC<GalleryProps> = ({ carId, photos, title }) => {
     });
   };
 
+  const startLbDrag = (clientY: number) => {
+    lbDragStartY.current = clientY;
+    lbDragStartTime.current = performance.now();
+    setLbDragging(true);
+  };
+
+  const moveLbDrag = (clientY: number) => {
+    if (lbDragStartY.current === null) return;
+    const raw = clientY - lbDragStartY.current;
+    setLbDragY(raw > 0 ? raw : raw * 0.2);
+  };
+
+  const endLbDrag = () => {
+    if (lbDragStartY.current === null) return;
+    const elapsed = Math.max(1, performance.now() - lbDragStartTime.current);
+    const velocity = lbDragY / elapsed;
+    const close = lbDragY > window.innerHeight * 0.22 || (lbDragY > 50 && velocity > 0.5);
+    lbDragStartY.current = null;
+    setLbDragging(false);
+    setLbDragY(0);
+    if (close) setLightboxOpen(false);
+  };
+
+  const lbScale = Math.max(0.76, 1 - Math.max(0, lbDragY) / 900);
+  const lbOpacity = Math.max(0.25, 1 - Math.max(0, lbDragY) / 520);
+
   return (
     <>
-      <div className="w-full">
-        <div className="relative w-full aspect-[3/2] bg-[#ECE9E3] overflow-hidden">
+      <div className="w-full px-4 md:px-0">
+        <div className="relative w-full aspect-[3/2] bg-[#ECE9E3] overflow-hidden rounded-[var(--r-md)]">
           <div
             ref={scrollerRef}
             onScroll={handleScroll}
             className="flex w-full h-full overflow-x-auto snap-x snap-mandatory scrollbar-hide"
+            style={{ WebkitOverflowScrolling: 'touch' }}
           >
             {realPhotos.map((photo, idx) => (
               <button
@@ -92,10 +135,7 @@ export const Gallery: React.FC<GalleryProps> = ({ carId, photos, title }) => {
                 className="relative w-full h-full shrink-0 snap-center overflow-hidden cursor-zoom-in block bg-[#ECE9E3]"
               >
                 {!loadedMap[idx] && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-0 pm-skeleton"
-                  />
+                  <span aria-hidden="true" className="absolute inset-0 pm-skeleton" />
                 )}
                 <img
                   src={photo.src}
@@ -117,8 +157,10 @@ export const Gallery: React.FC<GalleryProps> = ({ carId, photos, title }) => {
             ))}
           </div>
 
-          <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 bg-[#0B0B0C]/78 text-[#F4F2EE] px-2.5 py-1 text-[12px] leading-none tabular-nums pointer-events-none">
-            {index + 1} / {realPhotos.length}
+          <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 bg-[#0B0B0C]/78 text-[#F4F2EE] px-2.5 py-1.5 rounded-full text-[12px] leading-none tabular-nums pointer-events-none overflow-hidden">
+            <span key={index} className="pm-counter-fade inline-block">
+              {index + 1} / {realPhotos.length}
+            </span>
           </div>
         </div>
 
@@ -126,7 +168,7 @@ export const Gallery: React.FC<GalleryProps> = ({ carId, photos, title }) => {
         {realPhotos.length > 1 && (
           <div
             aria-label="Миниатюры фотографий"
-            className="flex gap-2 overflow-x-auto scrollbar-hide mt-3 px-4 md:px-0"
+            className="flex gap-2 overflow-x-auto scrollbar-hide mt-3"
           >
             {realPhotos.map((photo, idx) => {
               const active = idx === index;
@@ -140,7 +182,7 @@ export const Gallery: React.FC<GalleryProps> = ({ carId, photos, title }) => {
                   onClick={() => scrollToSlide(idx)}
                   aria-label={`Показать фото ${idx + 1}`}
                   aria-current={active ? 'true' : undefined}
-                  className={`relative w-[76px] sm:w-[92px] aspect-[3/2] shrink-0 overflow-hidden bg-[#ECE9E3] border transition-opacity cursor-pointer ${
+                  className={`pressable relative w-[76px] sm:w-[92px] aspect-[3/2] shrink-0 overflow-hidden bg-[#ECE9E3] rounded-[var(--r-sm)] border transition-opacity cursor-pointer ${
                     active
                       ? 'border-[#0B0B0C] opacity-100'
                       : 'border-transparent opacity-60 hover:opacity-100'
@@ -164,31 +206,44 @@ export const Gallery: React.FC<GalleryProps> = ({ carId, photos, title }) => {
           role="dialog"
           aria-modal="true"
           aria-label="Просмотр фото"
-          className="fixed inset-0 z-50 bg-[#0B0B0C] text-[#F4F2EE] flex flex-col justify-between p-4 sm:p-6 pm-fade-in-300"
+          className="fixed inset-0 z-50 text-[#F4F2EE] flex flex-col justify-between p-4 sm:p-6 pm-backdrop-enter"
           style={{
+            backgroundColor: `rgba(11, 11, 12, ${lbOpacity})`,
             paddingTop: 'calc(env(safe-area-inset-top) + 16px)',
             paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)',
+            transition: lbDragging ? 'none' : 'background-color 280ms var(--ease-ios)',
           }}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[14px] tabular-nums">
+            <span key={index} className="pm-counter-fade text-[14px] tabular-nums">
               {index + 1} / {realPhotos.length}
             </span>
             <button
               type="button"
               onClick={() => setLightboxOpen(false)}
               aria-label="Закрыть просмотр"
-              className="w-11 h-11 inline-flex items-center justify-center cursor-pointer hover:opacity-70"
+              className="pressable btn-circle w-11 h-11 inline-flex items-center justify-center cursor-pointer"
             >
-              <X size={24} strokeWidth={1.5} />
+              <X size={24} strokeWidth={1.5} className="pm-close-x" />
             </button>
           </div>
 
-          <div className="flex-1 flex items-center justify-center min-h-0 py-4 overflow-hidden">
+          <div
+            onTouchStart={(e) => startLbDrag(e.touches[0].clientY)}
+            onTouchMove={(e) => moveLbDrag(e.touches[0].clientY)}
+            onTouchEnd={endLbDrag}
+            onTouchCancel={endLbDrag}
+            className="flex-1 flex items-center justify-center min-h-0 py-4 overflow-hidden touch-none"
+          >
             <img
               src={realPhotos[index]?.src}
               alt={`${title} — фото ${index + 1}`}
-              className="max-w-full max-h-full object-contain object-center pm-car-photo"
+              style={{
+                transform: `translate3d(0, ${lbDragY}px, 0) scale(${lbScale})`,
+                transition: lbDragging ? 'none' : 'transform 380ms var(--ease-spring)',
+                willChange: lbDragging ? 'transform' : 'auto',
+              }}
+              className="max-w-full max-h-full object-contain object-center pm-car-photo rounded-[var(--r-sm)]"
             />
           </div>
 
@@ -198,7 +253,7 @@ export const Gallery: React.FC<GalleryProps> = ({ carId, photos, title }) => {
                 key={`${p.src}-thumb-${i}`}
                 type="button"
                 onClick={() => setIndex(i)}
-                className={`w-16 aspect-[3/2] shrink-0 overflow-hidden border transition-opacity cursor-pointer ${
+                className={`pressable w-16 aspect-[3/2] shrink-0 overflow-hidden rounded-[8px] border transition-opacity cursor-pointer ${
                   i === index ? 'border-[#F4F2EE] opacity-100' : 'border-transparent opacity-50 hover:opacity-85'
                 }`}
               >

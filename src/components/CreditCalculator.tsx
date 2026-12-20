@@ -11,8 +11,10 @@ import {
   MIN_CAR_PRICE,
   TERM_OPTIONS,
 } from '../utils/credit.js';
+import { useTweenNumber } from '../hooks/useTweenNumber';
 import { formatPhoneInput, formatPrice, isPhoneValid } from '../utils/format';
 import { ConsentCheckbox } from './ConsentCheckbox';
+import { SubmitButton } from './SubmitButton';
 
 interface CreditCalculatorProps {
   initialPrice?: number;
@@ -51,6 +53,7 @@ export const CreditCalculator: React.FC<CreditCalculatorProps> = ({
   const [termMonths, setTermMonths] = useState<number>(
     TERM_OPTIONS.includes(paramTerm) ? paramTerm : FINANCE_CONFIG.defaultTermMonths
   );
+  const [draggingSlider, setDraggingSlider] = useState<'price' | 'down' | null>(null);
 
   // Sync URL params gently
   useEffect(() => {
@@ -76,6 +79,15 @@ export const CreditCalculator: React.FC<CreditCalculatorProps> = ({
       }),
     [price, totalDownPayment, termMonths, ratePercent]
   );
+
+  const tweenMonthly = useTweenNumber(calc.monthly, 300);
+  const tweenPrincipal = useTweenNumber(calc.principal, 300);
+  const tweenDown = useTweenNumber(totalDownPayment, 300);
+  const tweenOverpayment = useTweenNumber(calc.overpayment, 300);
+  const tweenTotalPaid = useTweenNumber(calc.totalPaid, 300);
+
+  const pricePct = ((price - 1000000) / (45000000 - 1000000)) * 100;
+  const downPctPos = ((downPercent - DOWN_MIN_PERCENT) / (90 - DOWN_MIN_PERCENT)) * 100;
 
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState('');
@@ -129,20 +141,36 @@ export const CreditCalculator: React.FC<CreditCalculatorProps> = ({
               <label htmlFor="calc-price" className="text-[14px] text-[#5C5A55]">
                 Стоимость автомобиля
               </label>
-              <span className="text-[20px] font-medium tabular-nums">
+              <span className="text-[20px] font-semibold tabular-nums">
                 {formatPrice(price)}
               </span>
             </div>
-            <input
-              id="calc-price"
-              type="range"
-              min={1000000}
-              max={45000000}
-              step={100000}
-              value={price}
-              onChange={(e) => setPrice(Number(e.target.value))}
-              className="pm-range"
-            />
+            <div className="relative">
+              {draggingSlider === 'price' && (
+                <span
+                  aria-hidden="true"
+                  className="pm-slider-bubble pointer-events-none absolute -top-7 px-2.5 py-0.5 bg-[#0B0B0C] text-[#F4F2EE] text-[12px] font-medium rounded-[8px] whitespace-nowrap tabular-nums z-10"
+                  style={{ left: `${Math.min(86, Math.max(14, pricePct))}%` }}
+                >
+                  {formatPrice(price)}
+                </span>
+              )}
+              <input
+                id="calc-price"
+                type="range"
+                min={1000000}
+                max={45000000}
+                step={100000}
+                value={price}
+                data-dragging={draggingSlider === 'price'}
+                onPointerDown={() => setDraggingSlider('price')}
+                onPointerUp={() => setDraggingSlider(null)}
+                onPointerCancel={() => setDraggingSlider(null)}
+                onBlur={() => setDraggingSlider(null)}
+                onChange={(e) => setPrice(Number(e.target.value))}
+                className="pm-range"
+              />
+            </div>
           </div>
 
           <div className="space-y-2">
@@ -150,26 +178,42 @@ export const CreditCalculator: React.FC<CreditCalculatorProps> = ({
               <label htmlFor="calc-down" className="text-[14px] text-[#5C5A55]">
                 Первоначальный взнос (от {DOWN_MIN_PERCENT}%)
               </label>
-              <span className="text-[20px] font-medium tabular-nums">
+              <span className="text-[20px] font-semibold tabular-nums">
                 {downPercent}% · {formatPrice(cashDown)}
               </span>
             </div>
-            <input
-              id="calc-down"
-              type="range"
-              min={DOWN_MIN_PERCENT}
-              max={90}
-              step={5}
-              value={downPercent}
-              onChange={(e) => setDownPercent(Number(e.target.value))}
-              className="pm-range"
-            />
+            <div className="relative">
+              {draggingSlider === 'down' && (
+                <span
+                  aria-hidden="true"
+                  className="pm-slider-bubble pointer-events-none absolute -top-7 px-2.5 py-0.5 bg-[#0B0B0C] text-[#F4F2EE] text-[12px] font-medium rounded-[8px] whitespace-nowrap tabular-nums z-10"
+                  style={{ left: `${Math.min(86, Math.max(14, downPctPos))}%` }}
+                >
+                  {downPercent}%
+                </span>
+              )}
+              <input
+                id="calc-down"
+                type="range"
+                min={DOWN_MIN_PERCENT}
+                max={90}
+                step={5}
+                value={downPercent}
+                data-dragging={draggingSlider === 'down'}
+                onPointerDown={() => setDraggingSlider('down')}
+                onPointerUp={() => setDraggingSlider(null)}
+                onPointerCancel={() => setDraggingSlider(null)}
+                onBlur={() => setDraggingSlider(null)}
+                onChange={(e) => setDownPercent(Number(e.target.value))}
+                className="pm-range"
+              />
+            </div>
           </div>
 
-          <div className="space-y-2">
-            <label htmlFor="calc-tradein" className="block text-[14px] text-[#5C5A55]">
+          <label htmlFor="calc-tradein" className="block space-y-1.5">
+            <span className="block text-[12px] leading-[16px] text-[#5C5A55]">
               Зачёт трейд-ин (необязательно, включается в взнос)
-            </label>
+            </span>
             <input
               id="calc-tradein"
               type="number"
@@ -178,11 +222,11 @@ export const CreditCalculator: React.FC<CreditCalculatorProps> = ({
               value={tradeInValue || ''}
               placeholder="0"
               onChange={(e) => setTradeInValue(Math.max(0, Number(e.target.value) || 0))}
-              className="w-full h-12 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[16px] tabular-nums focus:border-[#0B0B0C] outline-none"
+              className="w-full h-11 px-0 bg-transparent border-0 border-b border-[rgba(11,11,12,0.28)] rounded-none text-[16px] tabular-nums focus:border-[#0B0B0C] outline-none transition-colors"
             />
-          </div>
+          </label>
 
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <p className="text-[14px] text-[#5C5A55]">Срок кредита</p>
             <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
               {TERM_OPTIONS.map((t) => (
@@ -190,10 +234,8 @@ export const CreditCalculator: React.FC<CreditCalculatorProps> = ({
                   key={t}
                   type="button"
                   onClick={() => setTermMonths(t)}
-                  className={`h-11 text-[14px] tabular-nums border transition-colors cursor-pointer ${
-                    termMonths === t
-                      ? 'bg-[#0B0B0C] text-[#F4F2EE] border-[#0B0B0C]'
-                      : 'border-[rgba(11,11,12,0.2)] text-[#0B0B0C] hover:border-[#0B0B0C]'
+                  className={`pressable h-11 text-[14px] font-medium tabular-nums cursor-pointer ${
+                    termMonths === t ? 'btn-primary' : 'btn-outline-subtle'
                   }`}
                 >
                   {t} мес
@@ -207,8 +249,8 @@ export const CreditCalculator: React.FC<CreditCalculatorProps> = ({
         <div className="lg:col-span-5 border-t lg:border-t-0 lg:border-l border-[rgba(11,11,12,0.14)] pt-6 lg:pt-0 lg:pl-10 space-y-6">
           <div>
             <p className="caption-label text-[#5C5A55]">Ежемесячный платёж</p>
-            <p className="text-[36px] leading-[42px] font-medium tabular-nums mt-2">
-              ≈ {formatWholeRub(calc.monthly)}/мес
+            <p className="text-[36px] leading-[42px] font-semibold tracking-[-0.02em] tabular-nums mt-2">
+              ≈ {formatWholeRub(tweenMonthly)}/мес
             </p>
             <p className="text-[12px] text-[#5C5A55] mt-2">
               Предварительный расчёт по ставке {formatRatePercent(ratePercent)}% годовых.
@@ -218,59 +260,62 @@ export const CreditCalculator: React.FC<CreditCalculatorProps> = ({
           <dl className="space-y-3 text-[14px] border-t border-[rgba(11,11,12,0.14)] pt-5">
             <div className="flex justify-between gap-4">
               <dt className="text-[#5C5A55]">Сумма кредита</dt>
-              <dd className="font-medium tabular-nums">{formatWholeRub(calc.principal)}</dd>
+              <dd className="font-medium tabular-nums">{formatWholeRub(tweenPrincipal)}</dd>
             </div>
             <div className="flex justify-between gap-4">
               <dt className="text-[#5C5A55]">Первоначальный взнос всего</dt>
-              <dd className="font-medium tabular-nums">{formatWholeRub(totalDownPayment)}</dd>
+              <dd className="font-medium tabular-nums">{formatWholeRub(tweenDown)}</dd>
             </div>
             <div className="flex justify-between gap-4">
               <dt className="text-[#5C5A55]">Переплата</dt>
-              <dd className="font-medium tabular-nums">{formatWholeRub(calc.overpayment)}</dd>
+              <dd className="font-medium tabular-nums">{formatWholeRub(tweenOverpayment)}</dd>
             </div>
             <div className="flex justify-between gap-4">
               <dt className="text-[#5C5A55]">Общая сумма выплат</dt>
-              <dd className="font-medium tabular-nums">{formatWholeRub(calc.totalPaid)}</dd>
+              <dd className="font-medium tabular-nums">{formatWholeRub(tweenTotalPaid)}</dd>
             </div>
           </dl>
 
           {sent ? (
-            <p className="text-[14px] text-[#0B0B0C] py-3 border-t border-[rgba(11,11,12,0.14)]">
-              Заявка на кредит отправлена. Менеджер свяжется с вами для уточнения условий банков.
-            </p>
+            <div className="pt-4 border-t border-[rgba(11,11,12,0.14)] space-y-3 pm-fade-in-300">
+              <SubmitButton submitting={false} sent={true} idleLabel="Отправить заявку" sentLabel="Заявка отправлена" />
+              <p className="text-[14px] text-[#5C5A55]">
+                Менеджер свяжется с вами для уточнения условий банков.
+              </p>
+            </div>
           ) : showForm ? (
-            <form onSubmit={handleSubmit} className="space-y-3 pt-2 border-t border-[rgba(11,11,12,0.14)]" noValidate>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Имя"
-                maxLength={80}
-                className="w-full h-12 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[16px] outline-none focus:border-[#0B0B0C]"
-              />
-              <input
-                type="tel"
-                inputMode="tel"
-                value={phone}
-                onChange={(e) => setPhone(formatPhoneInput(e.target.value))}
-                placeholder="+7 (999) 000-00-00"
-                className="w-full h-12 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[16px] tabular-nums outline-none focus:border-[#0B0B0C]"
-              />
+            <form onSubmit={handleSubmit} className="space-y-4 pt-3 border-t border-[rgba(11,11,12,0.14)] pm-fade-in-300" noValidate>
+              <label className="block space-y-1.5">
+                <span className="block text-[12px] leading-[16px] text-[#5C5A55]">Имя</span>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Алексей"
+                  maxLength={80}
+                  className="w-full h-11 px-0 bg-transparent border-0 border-b border-[rgba(11,11,12,0.28)] rounded-none text-[16px] outline-none focus:border-[#0B0B0C] transition-colors"
+                />
+              </label>
+              <label className="block space-y-1.5">
+                <span className="block text-[12px] leading-[16px] text-[#5C5A55]">Телефон</span>
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(formatPhoneInput(e.target.value))}
+                  placeholder="+7 (999) 000-00-00"
+                  className="w-full h-11 px-0 bg-transparent border-0 border-b border-[rgba(11,11,12,0.28)] rounded-none text-[16px] tabular-nums outline-none focus:border-[#0B0B0C] transition-colors"
+                />
+              </label>
               <ConsentCheckbox checked={consent} onChange={setConsent} id="credit-consent" />
               {error && <p className="text-[13px] text-[#B42318]">{error}</p>}
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full h-14 bg-[#0B0B0C] text-[#F4F2EE] text-[15px] font-semibold cursor-pointer hover:opacity-90"
-              >
-                {submitting ? 'Отправка...' : 'Отправить заявку'}
-              </button>
+              <SubmitButton submitting={submitting} sent={sent} fullWidth idleLabel="Отправить заявку" />
             </form>
           ) : (
             <button
               type="button"
               onClick={() => setShowForm(true)}
-              className="w-full h-14 bg-[#0B0B0C] text-[#F4F2EE] text-[15px] font-semibold cursor-pointer hover:opacity-90"
+              className="pressable btn-primary w-full h-14 text-[15px] font-semibold cursor-pointer"
             >
               Заявка на кредит
             </button>

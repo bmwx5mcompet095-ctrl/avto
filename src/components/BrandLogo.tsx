@@ -56,7 +56,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
           fontSize="9.5"
           fontWeight="600"
           letterSpacing="0.04em"
-          fontFamily="Montserrat, system-ui, sans-serif"
+          fontFamily="-apple-system, BlinkMacSystemFont, system-ui, sans-serif"
         >
           {initials}
         </text>

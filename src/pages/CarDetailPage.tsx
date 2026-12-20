@@ -1,20 +1,20 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { MessageCircle, Minus, Phone, Plus, Send, Share2 } from 'lucide-react';
+import { MessageCircle, Phone, Plus, Send, Share2 } from 'lucide-react';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import { CarCard } from '../components/CarCard';
 import { Gallery } from '../components/Gallery';
 import { useApp } from '../context/AppContext';
 import { MANAGERS, SALON_NAME } from '../data/config';
 import { trackEvent } from '../utils/analytics';
-import { calculateCredit, formatRatePercent, formatWholeRub, getCreditRatePercent } from '../utils/credit.js';
+import { calculateCredit, formatWholeRub, getCreditRatePercent } from '../utils/credit.js';
 import {
   buildCarMessageText,
   buildCarShareUrl,
   buildTelegramUrl,
   buildWhatsAppUrl,
   formatMileage,
-  formatOwnersLabel,
+  formatNumber,
   formatPrice,
   getCarBrandSlug,
   getCarSlug,
@@ -23,12 +23,32 @@ import {
 import { getCarProductSchema, usePageSeo } from '../utils/seo';
 import { NotFoundPage } from './NotFoundPage';
 
+function shortenValue(raw: string, fallback: string): string {
+  const clean = raw.trim();
+  if (!clean) return fallback;
+  const lower = clean.toLowerCase();
+  if (lower.includes('эптс')) return 'ЭПТС';
+  if (lower.includes('оригинал')) return 'оригинал';
+  if (lower.includes('дилер')) return 'у дилера';
+  if (lower.includes('без окрас') || lower.includes('без перекрас') || lower.includes('заводск') || lower.includes('без дтп')) {
+    return 'без перекраса';
+  }
+  if (lower.includes('нет') || lower.includes('чист') || lower.includes('отсутств')) return 'нет';
+  const firstPart = clean.split(/[.,;]/)[0]?.trim() || clean;
+  return firstPart.length > 26 ? `${firstPart.slice(0, 24).trim()}…` : firstPart;
+}
+
 export const CarDetailPage: React.FC = () => {
   const { id, brand, slug } = useParams();
-  const { publicCars, siteSettings, openBooking } = useApp();
+  const { publicCars, siteSettings, openBooking, showToast } = useApp();
   const [specsOpen, setSpecsOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const [shareFeedback, setShareFeedback] = useState('');
+  const [conditionExpanded, setConditionExpanded] = useState(false);
+  const [showCompactBar, setShowCompactBar] = useState(false);
+  const [bottomBarHeight, setBottomBarHeight] = useState(80);
+
+  const titleBlockRef = useRef<HTMLDivElement>(null);
+  const bottomBarRef = useRef<HTMLDivElement>(null);
   const salonName = siteSettings.salonName || SALON_NAME;
 
   const car = useMemo(() => {
@@ -50,6 +70,36 @@ export const CarDetailPage: React.FC = () => {
     canonicalPath: car ? `/car/${car.id}` : '/catalog',
     jsonLd: car ? getCarProductSchema(car) : undefined,
   });
+
+  // Measure sticky bottom bar height so page paddingBottom = barHeight + 24px
+  useEffect(() => {
+    const el = bottomBarRef.current;
+    if (!el) return;
+    const update = () => setBottomBarHeight(el.getBoundingClientRect().height);
+    update();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(update);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, [car]);
+
+  // Show compact sticky bar (title + price) when main title leaves viewport
+  useEffect(() => {
+    const target = titleBlockRef.current;
+    if (!target || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        setShowCompactBar(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+      },
+      { threshold: 0 }
+    );
+    io.observe(target);
+    return () => io.disconnect();
+  }, [car]);
 
   if (!car) return <NotFoundPage />;
 
@@ -83,17 +133,16 @@ export const CarDetailPage: React.FC = () => {
         await navigator.share(shareData);
         return;
       } catch {
-        // User cancelled or share unsupported for payload — fallback to clipboard
+        // Fallback to clipboard
       }
     }
 
     try {
       await navigator.clipboard.writeText(shareUrl);
-      setShareFeedback('Ссылка скопирована');
+      showToast('Ссылка скопирована');
     } catch {
-      setShareFeedback(shareUrl);
+      showToast('Скопируйте ссылку из адресной строки');
     }
-    window.setTimeout(() => setShareFeedback(''), 2800);
   };
 
   const activeManager = MANAGERS.find((m) => m.name.trim().length > 0);
@@ -108,13 +157,49 @@ export const CarDetailPage: React.FC = () => {
     })
     .slice(0, 3);
 
-  const conditionRows: Array<{ label: string; value: string; href?: string }> = [];
-  if (car.owners > 0) conditionRows.push({ label: 'Владельцы', value: formatOwnersLabel(car.owners) });
-  if (car.ptsType) conditionRows.push({ label: 'ПТС', value: car.ptsType });
-  if (car.serviceHistory) conditionRows.push({ label: 'Обслуживание', value: car.serviceHistory });
-  if (car.accidents) conditionRows.push({ label: 'Кузов / ДТП', value: car.accidents });
-  if (car.restrictions) conditionRows.push({ label: 'Ограничения', value: car.restrictions });
-  if (car.vinReportUrl) conditionRows.push({ label: 'Отчёт по VIN', value: 'Открыть отчёт →', href: car.vinReportUrl });
+  // Part 1 #6: 4–6 short lines "название — значение", full text via "Подробнее"
+  const shortConditionRows: Array<{ label: string; value: string; full?: string; href?: string }> = [];
+  if (car.owners > 0) {
+    shortConditionRows.push({ label: 'владельцы', value: String(car.owners) });
+  }
+  if (car.ptsType) {
+    shortConditionRows.push({
+      label: 'ПТС',
+      value: shortenValue(car.ptsType, car.ptsType),
+      full: car.ptsType,
+    });
+  }
+  if (car.serviceHistory) {
+    shortConditionRows.push({
+      label: 'ТО',
+      value: shortenValue(car.serviceHistory, car.serviceHistory),
+      full: car.serviceHistory,
+    });
+  }
+  if (car.accidents) {
+    shortConditionRows.push({
+      label: 'кузов',
+      value: shortenValue(car.accidents, car.accidents),
+      full: car.accidents,
+    });
+  }
+  if (car.restrictions) {
+    shortConditionRows.push({
+      label: 'ограничения',
+      value: shortenValue(car.restrictions, car.restrictions),
+      full: car.restrictions,
+    });
+  }
+  if (car.vinReportUrl) {
+    shortConditionRows.push({
+      label: 'VIN-отчёт',
+      value: 'открыть',
+      href: car.vinReportUrl,
+    });
+  }
+  const hasFullConditionDetails = shortConditionRows.some(
+    (r) => r.full && r.full.trim().toLowerCase() !== r.value.trim().toLowerCase()
+  );
 
   const allOptions = [
     ...(car.options?.безопасность || []),
@@ -125,7 +210,31 @@ export const CarDetailPage: React.FC = () => {
   const showPriceHistory = Array.isArray(car.priceHistory) && car.priceHistory.length >= 3;
 
   return (
-    <div className="bg-[#F4F2EE] text-[#0B0B0C] pb-[104px] pm-fade-in-300">
+    <div
+      className="bg-[#F4F2EE] text-[#0B0B0C] pm-fade-in-300"
+      style={{ paddingBottom: `${bottomBarHeight + 24}px` }}
+    >
+      {/* Compact sticky summary bar under Header when main title scrolls away */}
+      <div
+        aria-hidden={!showCompactBar}
+        className={`fixed inset-x-0 z-30 pm-header-glass ${
+          showCompactBar ? 'pointer-events-auto' : 'pointer-events-none'
+        }`}
+        style={{
+          top: 'calc(env(safe-area-inset-top) + var(--header-offset, 68px))',
+          opacity: showCompactBar ? 1 : 0,
+          transform: showCompactBar ? 'translate3d(0, 0, 0)' : 'translate3d(0, -10px, 0)',
+          transition: 'opacity 240ms var(--ease-ios), transform 280ms var(--ease-ios), top 280ms var(--ease-ios)',
+        }}
+      >
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-12 flex items-center justify-between gap-4">
+          <p className="text-[14px] font-semibold truncate">{car.title}</p>
+          <p className="text-[14px] font-semibold tabular-nums shrink-0">
+            {formatPrice(car.price)}
+          </p>
+        </div>
+      </div>
+
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-4">
         <Breadcrumbs
           items={[
@@ -143,76 +252,89 @@ export const CarDetailPage: React.FC = () => {
       </div>
 
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 pt-8 space-y-12 lg:space-y-16">
-        {/* Title, 28px Price & Share */}
-        <section className="space-y-3 border-b border-[rgba(11,11,12,0.14)] pb-8">
-          <div className="flex items-start justify-between gap-4">
-            <h1 className="text-[28px] sm:text-[36px] leading-[1.15] font-medium min-w-0">
+        {/* Title, 28px Price, Payment link (15px --ink, 8px gap), Share icon-only */}
+        <section ref={titleBlockRef} className="border-b border-[rgba(11,11,12,0.14)] pb-8">
+          <div className="flex items-start justify-between gap-3">
+            <h1 className="text-[28px] sm:text-[36px] leading-[1.12] font-semibold tracking-[-0.02em] min-w-0">
               {car.title}
             </h1>
             <button
               type="button"
               onClick={handleShare}
               aria-label="Поделиться"
-              className="h-11 px-3 border border-[rgba(11,11,12,0.2)] inline-flex items-center gap-2 text-[13px] font-medium shrink-0 cursor-pointer hover:border-[#0B0B0C] transition-colors"
+              className="pressable btn-circle w-11 h-11 border border-[rgba(11,11,12,0.2)] inline-flex items-center justify-center shrink-0 cursor-pointer"
             >
-              <Share2 size={15} strokeWidth={1.5} />
-              <span className="hidden sm:inline">Поделиться</span>
+              <Share2 size={18} strokeWidth={1.6} />
             </button>
           </div>
 
-          {shareFeedback && (
-            <p role="status" className="text-[12px] text-[#5C5A55]">
-              {shareFeedback}
-            </p>
-          )}
-
-          <p className="text-[28px] leading-[34px] font-medium tabular-nums">
+          <p className="mt-3 text-[28px] leading-[34px] font-semibold tabular-nums tracking-[-0.015em]">
             {formatPrice(car.price)}
           </p>
 
-          <p className="text-[14px] text-[#5C5A55] tabular-nums">
-            от {formatWholeRub(monthly30)}/мес · взнос 30%, 60 мес, ставка {formatRatePercent(ratePercent)}%{' '}
-            <Link
-              to={`/finance?price=${car.price}&down=30&term=60`}
-              className="underline underline-offset-4 text-[#0B0B0C]"
-            >
-              Рассчитать
-            </Link>
-          </p>
+          <Link
+            to={`/finance?price=${car.price}&down=30&term=60`}
+            className="link-draw mt-2 text-[15px] leading-[22px] font-medium text-[#0B0B0C] tabular-nums w-fit"
+          >
+            <span>Платёж от {formatWholeRub(monthly30)}/мес · взнос 30%, 60 мес</span>
+            <span className="arrow-nudge">→</span>
+          </Link>
         </section>
 
-        {/* 4-metric row */}
-        <section className="grid grid-cols-2 sm:grid-cols-4 gap-6 border-b border-[rgba(11,11,12,0.14)] pb-8">
+        {/* 4-metric row: 40px/600 value, 14px unit, 12px label */}
+        <section className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-8 border-b border-[rgba(11,11,12,0.14)] pb-8">
           <div>
-            <p className="caption-label text-[#5C5A55]">Год</p>
-            <p className="text-[20px] font-medium tabular-nums mt-1">{car.year}</p>
+            <p className="flex items-baseline gap-1.5">
+              <span className="text-[36px] sm:text-[40px] leading-[42px] font-semibold tabular-nums tracking-[-0.025em]">
+                {car.year}
+              </span>
+              <span className="text-[14px] text-[#5C5A55]">г.</span>
+            </p>
+            <p className="text-[12px] text-[#5C5A55] mt-1">Год выпуска</p>
           </div>
+
           <div>
-            <p className="caption-label text-[#5C5A55]">Пробег</p>
-            <p className="text-[20px] font-medium tabular-nums mt-1">{formatMileage(car.mileage)}</p>
+            <p className="flex items-baseline gap-1.5 min-w-0">
+              <span className="text-[36px] sm:text-[40px] leading-[42px] font-semibold tabular-nums tracking-[-0.025em]">
+                {formatNumber(car.mileage)}
+              </span>
+              <span className="text-[14px] text-[#5C5A55] shrink-0">км</span>
+            </p>
+            <p className="text-[12px] text-[#5C5A55] mt-1">Пробег</p>
           </div>
+
           <div>
-            <p className="caption-label text-[#5C5A55]">Мощность</p>
-            <p className="text-[20px] font-medium tabular-nums mt-1">{car.power} л.с.</p>
+            <p className="flex items-baseline gap-1.5">
+              <span className="text-[36px] sm:text-[40px] leading-[42px] font-semibold tabular-nums tracking-[-0.025em]">
+                {car.power}
+              </span>
+              <span className="text-[14px] text-[#5C5A55]">л.с.</span>
+            </p>
+            <p className="text-[12px] text-[#5C5A55] mt-1">Мощность</p>
           </div>
+
           <div>
-            <p className="caption-label text-[#5C5A55]">Привод</p>
-            <p className="text-[20px] font-medium mt-1">{car.drive}</p>
+            <p className="flex items-baseline gap-1.5">
+              <span className="text-[28px] sm:text-[34px] leading-[42px] font-semibold tracking-[-0.02em]">
+                {car.drive}
+              </span>
+            </p>
+            <p className="text-[12px] text-[#5C5A55] mt-1">Привод</p>
           </div>
         </section>
 
-        {/* Write about this car (WhatsApp / Telegram with prefilled text + car URL) */}
+        {/* Part 1 #3: Write about this car — 50/50 WhatsApp and Telegram buttons, h-12 (48px), NO duplicate Share */}
         <section className="max-w-[760px] space-y-4">
-          <h2 className="text-[20px] font-medium">Написать по этому авто</h2>
-          <div className="flex flex-wrap gap-3">
+          <h2 className="text-[20px] font-semibold">Написать по этому авто</h2>
+          <div className="grid grid-cols-2 gap-3">
             <a
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => trackEvent('wa_click', { carId: car.id, source: 'car_inquiry' })}
-              className="h-11 px-5 border border-[#0B0B0C] text-[14px] font-medium inline-flex items-center gap-2 hover:bg-[#0B0B0C] hover:text-[#F4F2EE] transition-colors"
+              className="pressable btn-outline h-12 px-4 text-[15px] font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap"
             >
-              <MessageCircle size={16} strokeWidth={1.5} />
+              <MessageCircle size={18} strokeWidth={1.6} />
               <span>WhatsApp</span>
             </a>
             <a
@@ -220,53 +342,73 @@ export const CarDetailPage: React.FC = () => {
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => trackEvent('tg_click', { carId: car.id, source: 'car_inquiry' })}
-              className="h-11 px-5 border border-[#0B0B0C] text-[14px] font-medium inline-flex items-center gap-2 hover:bg-[#0B0B0C] hover:text-[#F4F2EE] transition-colors"
+              className="pressable btn-outline h-12 px-4 text-[15px] font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap"
             >
-              <Send size={16} strokeWidth={1.5} />
+              <Send size={18} strokeWidth={1.6} />
               <span>Telegram</span>
             </a>
-            <button
-              type="button"
-              onClick={handleShare}
-              className="h-11 px-5 border border-[rgba(11,11,12,0.22)] text-[14px] font-medium inline-flex items-center gap-2 hover:border-[#0B0B0C] transition-colors cursor-pointer sm:hidden"
-            >
-              <Share2 size={16} strokeWidth={1.5} />
-              <span>Поделиться</span>
-            </button>
           </div>
         </section>
 
-        {/* Condition (only filled fields) */}
-        {conditionRows.length > 0 && (
+        {/* Part 1 #6: Condition — 4–6 short lines "название — значение", full text under "Подробнее" */}
+        {shortConditionRows.length > 0 && (
           <section className="space-y-4 max-w-[760px]">
-            <h2 className="text-[26px] leading-[32px] font-medium">Состояние</h2>
-            <dl className="divide-y divide-[rgba(11,11,12,0.14)] border-y border-[rgba(11,11,12,0.14)]">
-              {conditionRows.map((row) => (
-                <div key={row.label} className="py-4 flex flex-col sm:flex-row sm:justify-between gap-2 text-[14px]">
-                  <dt className="text-[#5C5A55] shrink-0">{row.label}</dt>
-                  <dd className="text-[#0B0B0C] sm:text-right max-w-[52ch] tabular-nums">
-                    {row.href ? (
-                      <a
-                        href={row.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="underline underline-offset-4"
-                      >
-                        {row.value}
-                      </a>
-                    ) : (
-                      row.value
-                    )}
-                  </dd>
-                </div>
+            <h2 className="text-[32px] leading-[36px] font-semibold tracking-[-0.015em]">
+              Состояние
+            </h2>
+            <ul className="divide-y divide-[rgba(11,11,12,0.14)] border-y border-[rgba(11,11,12,0.14)] text-[15px]">
+              {shortConditionRows.slice(0, 6).map((row) => (
+                <li key={row.label} className="py-3.5 flex items-baseline justify-between gap-4">
+                  <span className="text-[#5C5A55] shrink-0">{row.label}</span>
+                  {row.href ? (
+                    <a
+                      href={row.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="link-draw font-medium text-right"
+                    >
+                      <span>{row.value}</span>
+                      <span className="arrow-nudge">→</span>
+                    </a>
+                  ) : (
+                    <span className="font-medium text-right tabular-nums">{row.value}</span>
+                  )}
+                </li>
               ))}
-            </dl>
+            </ul>
+
+            {hasFullConditionDetails && (
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setConditionExpanded((v) => !v)}
+                  aria-expanded={conditionExpanded}
+                  className="link-draw text-[14px] font-medium cursor-pointer"
+                >
+                  <span>{conditionExpanded ? 'Скрыть детали' : 'Подробнее'}</span>
+                </button>
+                <div className="pm-accordion-panel" data-open={conditionExpanded ? 'true' : 'false'}>
+                  <div className="pm-accordion-inner">
+                    <dl className="pt-4 space-y-2.5 text-[14px] text-[#5C5A55]">
+                      {shortConditionRows
+                        .filter((r) => r.full)
+                        .map((r) => (
+                          <div key={`full-${r.label}`}>
+                            <dt className="font-medium text-[#0B0B0C] inline">{r.label}: </dt>
+                            <dd className="inline">{r.full}</dd>
+                          </div>
+                        ))}
+                    </dl>
+                  </div>
+                </div>
+              </div>
+            )}
           </section>
         )}
 
-        {/* Short description (<= 2 sentences) */}
+        {/* Short description */}
         {car.description && (
-          <p className="text-[16px] leading-[26px] text-[#0B0B0C] max-w-[60ch]">
+          <p className="text-[17px] leading-[26px] text-[#0B0B0C] max-w-[60ch]">
             {car.description}
           </p>
         )}
@@ -274,7 +416,7 @@ export const CarDetailPage: React.FC = () => {
         {/* Price history ONLY if 3+ real values */}
         {showPriceHistory && (
           <section className="space-y-4 max-w-[560px]">
-            <h2 className="text-[20px] font-medium">История цены</h2>
+            <h2 className="text-[20px] font-semibold">История цены</h2>
             <dl className="divide-y divide-[rgba(11,11,12,0.14)] border-y border-[rgba(11,11,12,0.14)] text-[14px] tabular-nums">
               {car.priceHistory.map((pt, i) => (
                 <div key={`${pt.date}-${i}`} className="py-3 flex justify-between">
@@ -286,46 +428,53 @@ export const CarDetailPage: React.FC = () => {
           </section>
         )}
 
-        {/* Closed accordions: Specs & Options */}
+        {/* Smooth CSS grid-template-rows accordions: Specs & Options */}
         <section className="max-w-[760px] border-t border-[rgba(11,11,12,0.14)]">
           <div className="border-b border-[rgba(11,11,12,0.14)]">
             <button
               type="button"
               onClick={() => setSpecsOpen((v) => !v)}
               aria-expanded={specsOpen}
-              className="w-full py-5 flex items-center justify-between text-left cursor-pointer"
+              className="pressable w-full py-5 flex items-center justify-between text-left cursor-pointer"
             >
-              <span className="text-[20px] font-medium">Характеристики</span>
-              {specsOpen ? <Minus size={18} strokeWidth={1.5} /> : <Plus size={18} strokeWidth={1.5} />}
+              <span className="text-[20px] font-semibold">Характеристики</span>
+              <Plus
+                size={20}
+                strokeWidth={1.6}
+                className="pm-plus-icon shrink-0"
+                data-open={specsOpen ? 'true' : 'false'}
+              />
             </button>
-            {specsOpen && (
-              <dl className="pb-6 grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-3 text-[14px] tabular-nums">
-                <div className="flex justify-between gap-4 border-b border-[rgba(11,11,12,0.08)] pb-2">
-                  <dt className="text-[#5C5A55]">Двигатель</dt>
-                  <dd className="tabular-nums">{car.engine}</dd>
-                </div>
-                <div className="flex justify-between gap-4 border-b border-[rgba(11,11,12,0.08)] pb-2">
-                  <dt className="text-[#5C5A55]">Топливо</dt>
-                  <dd>{car.fuel}</dd>
-                </div>
-                <div className="flex justify-between gap-4 border-b border-[rgba(11,11,12,0.08)] pb-2">
-                  <dt className="text-[#5C5A55]">Коробка</dt>
-                  <dd>{car.gearbox}</dd>
-                </div>
-                <div className="flex justify-between gap-4 border-b border-[rgba(11,11,12,0.08)] pb-2">
-                  <dt className="text-[#5C5A55]">Привод</dt>
-                  <dd>{car.drive}</dd>
-                </div>
-                <div className="flex justify-between gap-4 border-b border-[rgba(11,11,12,0.08)] pb-2">
-                  <dt className="text-[#5C5A55]">Кузов</dt>
-                  <dd>{car.bodyType}</dd>
-                </div>
-                <div className="flex justify-between gap-4 border-b border-[rgba(11,11,12,0.08)] pb-2">
-                  <dt className="text-[#5C5A55]">Цвет</dt>
-                  <dd>{car.color}</dd>
-                </div>
-              </dl>
-            )}
+            <div className="pm-accordion-panel" data-open={specsOpen ? 'true' : 'false'}>
+              <div className="pm-accordion-inner">
+                <dl className="pb-6 grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-3 text-[14px] tabular-nums">
+                  <div className="flex justify-between gap-4 border-b border-[rgba(11,11,12,0.08)] pb-2">
+                    <dt className="text-[#5C5A55]">Двигатель</dt>
+                    <dd className="tabular-nums">{car.engine}</dd>
+                  </div>
+                  <div className="flex justify-between gap-4 border-b border-[rgba(11,11,12,0.08)] pb-2">
+                    <dt className="text-[#5C5A55]">Топливо</dt>
+                    <dd>{car.fuel}</dd>
+                  </div>
+                  <div className="flex justify-between gap-4 border-b border-[rgba(11,11,12,0.08)] pb-2">
+                    <dt className="text-[#5C5A55]">Коробка</dt>
+                    <dd>{car.gearbox}</dd>
+                  </div>
+                  <div className="flex justify-between gap-4 border-b border-[rgba(11,11,12,0.08)] pb-2">
+                    <dt className="text-[#5C5A55]">Привод</dt>
+                    <dd>{car.drive}</dd>
+                  </div>
+                  <div className="flex justify-between gap-4 border-b border-[rgba(11,11,12,0.08)] pb-2">
+                    <dt className="text-[#5C5A55]">Кузов</dt>
+                    <dd>{car.bodyType}</dd>
+                  </div>
+                  <div className="flex justify-between gap-4 border-b border-[rgba(11,11,12,0.08)] pb-2">
+                    <dt className="text-[#5C5A55]">Цвет</dt>
+                    <dd>{car.color}</dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
           </div>
 
           {allOptions.length > 0 && (
@@ -334,18 +483,25 @@ export const CarDetailPage: React.FC = () => {
                 type="button"
                 onClick={() => setOptionsOpen((v) => !v)}
                 aria-expanded={optionsOpen}
-                className="w-full py-5 flex items-center justify-between text-left cursor-pointer"
+                className="pressable w-full py-5 flex items-center justify-between text-left cursor-pointer"
               >
-                <span className="text-[20px] font-medium">Комплектация</span>
-                {optionsOpen ? <Minus size={18} strokeWidth={1.5} /> : <Plus size={18} strokeWidth={1.5} />}
+                <span className="text-[20px] font-semibold">Комплектация</span>
+                <Plus
+                  size={20}
+                  strokeWidth={1.6}
+                  className="pm-plus-icon shrink-0"
+                  data-open={optionsOpen ? 'true' : 'false'}
+                />
               </button>
-              {optionsOpen && (
-                <ul className="pb-6 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-[14px] text-[#0B0B0C]">
-                  {allOptions.map((opt) => (
-                    <li key={opt} className="text-[#5C5A55]">— {opt}</li>
-                  ))}
-                </ul>
-              )}
+              <div className="pm-accordion-panel" data-open={optionsOpen ? 'true' : 'false'}>
+                <div className="pm-accordion-inner">
+                  <ul className="pb-6 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-[14px]">
+                    {allOptions.map((opt) => (
+                      <li key={opt} className="text-[#5C5A55]">— {opt}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
             </div>
           )}
         </section>
@@ -355,7 +511,7 @@ export const CarDetailPage: React.FC = () => {
           <section className="max-w-[760px] py-6 border-y border-[rgba(11,11,12,0.14)] flex items-center justify-between gap-4">
             <div className="flex items-center gap-4 min-w-0">
               {activeManager.photo && (
-                <div className="w-12 h-12 bg-[#ECE9E3] border border-[rgba(11,11,12,0.14)] overflow-hidden shrink-0">
+                <div className="w-12 h-12 rounded-full bg-[#ECE9E3] border border-[rgba(11,11,12,0.14)] overflow-hidden shrink-0">
                   <img
                     src={activeManager.photo}
                     alt={activeManager.name}
@@ -365,7 +521,7 @@ export const CarDetailPage: React.FC = () => {
               )}
               <div className="min-w-0">
                 <p className="caption-label text-[#5C5A55]">Ваш менеджер</p>
-                <p className="text-[16px] font-medium truncate">{activeManager.name}</p>
+                <p className="text-[16px] font-semibold truncate">{activeManager.name}</p>
                 {activeManager.role && (
                   <p className="text-[13px] text-[#5C5A55] truncate">{activeManager.role}</p>
                 )}
@@ -374,7 +530,7 @@ export const CarDetailPage: React.FC = () => {
             <a
               href={activeManager.phone ? `tel:${activeManager.phone.replace(/\D/g, '').replace(/^8/, '7')}` : siteSettings.phoneHref}
               onClick={() => trackEvent('call_click', { source: 'car_manager' })}
-              className="text-[14px] underline underline-offset-4 whitespace-nowrap shrink-0"
+              className="link-draw text-[14px] font-medium whitespace-nowrap shrink-0"
             >
               Позвонить
             </a>
@@ -384,26 +540,29 @@ export const CarDetailPage: React.FC = () => {
         {/* Similar (3) */}
         {similarCars.length > 0 && (
           <section className="space-y-8 pt-6">
-            <h2 className="text-[26px] leading-[32px] font-medium">Похожие</h2>
+            <h2 className="text-[32px] leading-[36px] font-semibold tracking-[-0.015em]">
+              Похожие
+            </h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {similarCars.map((s) => (
-                <CarCard key={s.id} car={s} variant="catalog" />
+              {similarCars.map((s, idx) => (
+                <CarCard key={s.id} car={s} variant="catalog" revealDelay={idx * 60} />
               ))}
             </div>
           </section>
         )}
       </div>
 
-      {/* Sticky Bottom Bar: flex-1 primary CTA + 3 round 44px buttons, 8px gap, 16px side padding (fits 320px cleanly) */}
+      {/* Sticky Bottom Bar: flex-1 primary CTA + 3 round 44px buttons, 8px gap, 16px side padding */}
       <div
-        className="fixed bottom-0 inset-x-0 z-30 bg-[#F4F2EE] border-t border-[rgba(11,11,12,0.14)]"
+        ref={bottomBarRef}
+        className="fixed bottom-0 inset-x-0 z-30 pm-header-glass border-t border-[rgba(11,11,12,0.14)] !border-b-0"
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}
       >
         <div className="max-w-[1440px] mx-auto px-4 pt-3 flex items-center gap-2">
           <button
             type="button"
             onClick={() => openBooking({ mode: 'testdrive', car })}
-            className="flex-1 min-w-0 h-11 sm:h-12 px-3 sm:px-5 bg-[#0B0B0C] text-[#F4F2EE] text-[14px] sm:text-[15px] font-semibold cursor-pointer hover:opacity-90 truncate"
+            className="pressable btn-primary flex-1 min-w-0 h-11 sm:h-12 px-3 sm:px-5 text-[14px] sm:text-[15px] font-semibold cursor-pointer truncate"
           >
             <span className="sm:hidden">Записаться</span>
             <span className="hidden sm:inline">Записаться на тест-драйв</span>
@@ -415,9 +574,9 @@ export const CarDetailPage: React.FC = () => {
             rel="noopener noreferrer"
             aria-label="WhatsApp"
             onClick={() => trackEvent('wa_click', { carId: car.id })}
-            className="w-11 h-11 rounded-full border border-[#0B0B0C] text-[#0B0B0C] inline-flex items-center justify-center shrink-0 hover:bg-[#0B0B0C] hover:text-[#F4F2EE] transition-colors"
+            className="pressable btn-circle w-11 h-11 border border-[#0B0B0C] text-[#0B0B0C] inline-flex items-center justify-center shrink-0"
           >
-            <MessageCircle size={18} strokeWidth={1.5} />
+            <MessageCircle size={18} strokeWidth={1.6} />
           </a>
 
           <a
@@ -426,18 +585,18 @@ export const CarDetailPage: React.FC = () => {
             rel="noopener noreferrer"
             aria-label="Telegram"
             onClick={() => trackEvent('tg_click', { carId: car.id })}
-            className="w-11 h-11 rounded-full border border-[#0B0B0C] text-[#0B0B0C] inline-flex items-center justify-center shrink-0 hover:bg-[#0B0B0C] hover:text-[#F4F2EE] transition-colors"
+            className="pressable btn-circle w-11 h-11 border border-[#0B0B0C] text-[#0B0B0C] inline-flex items-center justify-center shrink-0"
           >
-            <Send size={18} strokeWidth={1.5} />
+            <Send size={18} strokeWidth={1.6} />
           </a>
 
           <a
             href={siteSettings.phoneHref}
             aria-label="Позвонить"
             onClick={() => trackEvent('call_click', { carId: car.id })}
-            className="w-11 h-11 rounded-full border border-[#0B0B0C] text-[#0B0B0C] inline-flex items-center justify-center shrink-0 hover:bg-[#0B0B0C] hover:text-[#F4F2EE] transition-colors"
+            className="pressable btn-circle w-11 h-11 border border-[#0B0B0C] text-[#0B0B0C] inline-flex items-center justify-center shrink-0"
           >
-            <Phone size={18} strokeWidth={1.5} />
+            <Phone size={18} strokeWidth={1.6} />
           </a>
         </div>
       </div>

@@ -4,6 +4,7 @@ import { CookieNotice } from './components/CookieNotice';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { ScrollToTop } from './components/ScrollToTop';
+import { Toast } from './components/Toast';
 import { ViewingBooking } from './components/ViewingBooking';
 import { AppProvider } from './context/AppContext';
 import { ADMIN_PATH } from './data/config';
@@ -50,6 +51,7 @@ export function App() {
           <Footer />
           <CookieNotice />
           <ViewingBooking />
+          <Toast />
         </div>
       </BrowserRouter>
     </AppProvider>

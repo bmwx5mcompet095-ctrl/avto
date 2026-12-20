@@ -4,6 +4,8 @@ import { Upload, X } from 'lucide-react';
 import { ConsentCheckbox } from '../components/ConsentCheckbox';
 import { CreditCalculator } from '../components/CreditCalculator';
 import { FaqAccordion } from '../components/FaqAccordion';
+import { SegmentedControl } from '../components/SegmentedControl';
+import { SubmitButton } from '../components/SubmitButton';
 import { useApp } from '../context/AppContext';
 import { FINANCE_FAQ } from '../data/config';
 import { uploadResizedImage } from '../data/repository';
@@ -96,112 +98,132 @@ export const FinancePage: React.FC = () => {
   return (
     <div className="bg-[#F4F2EE] text-[#0B0B0C] py-12 lg:py-20">
       <div className="max-w-[1440px] mx-auto px-6 space-y-12 lg:space-y-16">
-        <div className="space-y-4">
-          <h1 className="text-[32px] leading-[36px] font-medium">Трейд-ин и кредит</h1>
-          <div className="flex gap-8 border-b border-[rgba(11,11,12,0.14)]">
-            <button
-              type="button"
-              onClick={() => setTab('credit')}
-              className={`pb-3 text-[15px] font-medium border-b-2 transition-colors cursor-pointer ${
-                activeTab === 'credit'
-                  ? 'border-[#0B0B0C] text-[#0B0B0C]'
-                  : 'border-transparent text-[#5C5A55]'
-              }`}
-            >
-              Кредитный калькулятор
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('tradein')}
-              className={`pb-3 text-[15px] font-medium border-b-2 transition-colors cursor-pointer ${
-                activeTab === 'tradein'
-                  ? 'border-[#0B0B0C] text-[#0B0B0C]'
-                  : 'border-transparent text-[#5C5A55]'
-              }`}
-            >
-              Трейд-ин
-            </button>
+        <div className="space-y-5">
+          <div className="space-y-2">
+            <h1 className="text-[36px] leading-[40px] font-semibold tracking-[-0.02em]">
+              Трейд-ин и кредит
+            </h1>
+            <p className="text-[17px] leading-[24px] text-[#5C5A55]">
+              Предварительный расчёт платежа и оценка вашего автомобиля
+            </p>
           </div>
+
+          <SegmentedControl
+            ariaLabel="Раздел финансирования"
+            value={activeTab}
+            onChange={setTab}
+            options={[
+              { value: 'credit', label: 'Кредитный калькулятор' },
+              { value: 'tradein', label: 'Трейд-ин' },
+            ]}
+          />
         </div>
 
         {activeTab === 'credit' ? (
-          <CreditCalculator />
+          <div className="pm-fade-in-300">
+            <CreditCalculator />
+          </div>
         ) : (
-          <div className="max-w-[680px] space-y-6">
+          <div className="max-w-[680px] space-y-6 pm-fade-in-300">
             <div className="space-y-2">
-              <h2 className="text-[26px] leading-[32px] font-medium">Оценка вашего автомобиля</h2>
-              <p className="text-[14px] text-[#5C5A55]">
-                Отправьте параметры и до 5 фотографий — менеджер свяжется с вами после просмотра данных.
+              <h2 className="text-[32px] leading-[36px] font-semibold tracking-[-0.015em]">
+                Оценка вашего автомобиля
+              </h2>
+              <p className="text-[17px] leading-[24px] text-[#5C5A55]">
+                Отправьте параметры и до 5 фото — свяжемся после просмотра
               </p>
             </div>
 
             {tiSent ? (
-              <div className="py-8 border-y border-[rgba(11,11,12,0.14)] space-y-2">
-                <p className="text-[16px] font-medium">Заявка на трейд-ин отправлена.</p>
+              <div className="py-8 border-y border-[rgba(11,11,12,0.14)] space-y-3 pm-fade-in-300">
+                <SubmitButton
+                  submitting={false}
+                  sent={true}
+                  idleLabel="Отправить заявку на трейд-ин"
+                  sentLabel="Заявка отправлена"
+                />
                 <p className="text-[14px] text-[#5C5A55]">
                   Мы свяжемся с вами, чтобы обсудить стоимость зачёта и детали сделки.
                 </p>
               </div>
             ) : (
-              <form onSubmit={handleTradeInSubmit} className="space-y-4" noValidate>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    value={tiBrand}
-                    onChange={(e) => setTiBrand(e.target.value)}
-                    placeholder="Марка"
-                    maxLength={60}
-                    className="h-12 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[16px] outline-none focus:border-[#0B0B0C]"
-                  />
-                  <input
-                    type="text"
-                    value={tiModel}
-                    onChange={(e) => setTiModel(e.target.value)}
-                    placeholder="Модель"
-                    maxLength={80}
-                    className="h-12 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[16px] outline-none focus:border-[#0B0B0C]"
-                  />
-                  <input
-                    type="number"
-                    value={tiYear}
-                    onChange={(e) => setTiYear(e.target.value)}
-                    placeholder="Год выпуска"
-                    min={1990}
-                    max={2026}
-                    className="h-12 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[16px] tabular-nums outline-none focus:border-[#0B0B0C]"
-                  />
-                  <input
-                    type="number"
-                    value={tiMileage}
-                    onChange={(e) => setTiMileage(e.target.value)}
-                    placeholder="Пробег, км"
-                    min={0}
-                    className="h-12 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[16px] tabular-nums outline-none focus:border-[#0B0B0C]"
-                  />
+              <form onSubmit={handleTradeInSubmit} className="space-y-6" noValidate>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                  <label className="block space-y-1.5">
+                    <span className="block text-[12px] leading-[16px] text-[#5C5A55]">Марка</span>
+                    <input
+                      type="text"
+                      value={tiBrand}
+                      onChange={(e) => setTiBrand(e.target.value)}
+                      placeholder="BMW"
+                      maxLength={60}
+                      className="w-full h-11 px-0 bg-transparent border-0 border-b border-[rgba(11,11,12,0.28)] rounded-none text-[16px] placeholder:text-[#5C5A55]/55 outline-none focus:border-[#0B0B0C] transition-colors"
+                    />
+                  </label>
+                  <label className="block space-y-1.5">
+                    <span className="block text-[12px] leading-[16px] text-[#5C5A55]">Модель</span>
+                    <input
+                      type="text"
+                      value={tiModel}
+                      onChange={(e) => setTiModel(e.target.value)}
+                      placeholder="X5"
+                      maxLength={80}
+                      className="w-full h-11 px-0 bg-transparent border-0 border-b border-[rgba(11,11,12,0.28)] rounded-none text-[16px] placeholder:text-[#5C5A55]/55 outline-none focus:border-[#0B0B0C] transition-colors"
+                    />
+                  </label>
+                  <label className="block space-y-1.5">
+                    <span className="block text-[12px] leading-[16px] text-[#5C5A55]">Год выпуска</span>
+                    <input
+                      type="number"
+                      value={tiYear}
+                      onChange={(e) => setTiYear(e.target.value)}
+                      placeholder="2022"
+                      min={1990}
+                      max={2026}
+                      className="w-full h-11 px-0 bg-transparent border-0 border-b border-[rgba(11,11,12,0.28)] rounded-none text-[16px] placeholder:text-[#5C5A55]/55 tabular-nums outline-none focus:border-[#0B0B0C] transition-colors"
+                    />
+                  </label>
+                  <label className="block space-y-1.5">
+                    <span className="block text-[12px] leading-[16px] text-[#5C5A55]">Пробег, км</span>
+                    <input
+                      type="number"
+                      value={tiMileage}
+                      onChange={(e) => setTiMileage(e.target.value)}
+                      placeholder="35 000"
+                      min={0}
+                      className="w-full h-11 px-0 bg-transparent border-0 border-b border-[rgba(11,11,12,0.28)] rounded-none text-[16px] placeholder:text-[#5C5A55]/55 tabular-nums outline-none focus:border-[#0B0B0C] transition-colors"
+                    />
+                  </label>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    value={tiName}
-                    onChange={(e) => setTiName(e.target.value)}
-                    placeholder="Ваше имя"
-                    maxLength={80}
-                    className="h-12 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[16px] outline-none focus:border-[#0B0B0C]"
-                  />
-                  <input
-                    type="tel"
-                    inputMode="tel"
-                    value={tiPhone}
-                    onChange={(e) => setTiPhone(formatPhoneInput(e.target.value))}
-                    placeholder="+7 (999) 000-00-00"
-                    className="h-12 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[16px] tabular-nums outline-none focus:border-[#0B0B0C]"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                  <label className="block space-y-1.5">
+                    <span className="block text-[12px] leading-[16px] text-[#5C5A55]">Ваше имя</span>
+                    <input
+                      type="text"
+                      value={tiName}
+                      onChange={(e) => setTiName(e.target.value)}
+                      placeholder="Александр"
+                      maxLength={80}
+                      className="w-full h-11 px-0 bg-transparent border-0 border-b border-[rgba(11,11,12,0.28)] rounded-none text-[16px] placeholder:text-[#5C5A55]/55 outline-none focus:border-[#0B0B0C] transition-colors"
+                    />
+                  </label>
+                  <label className="block space-y-1.5">
+                    <span className="block text-[12px] leading-[16px] text-[#5C5A55]">Телефон</span>
+                    <input
+                      type="tel"
+                      inputMode="tel"
+                      value={tiPhone}
+                      onChange={(e) => setTiPhone(formatPhoneInput(e.target.value))}
+                      placeholder="+7 (999) 000-00-00"
+                      className="w-full h-11 px-0 bg-transparent border-0 border-b border-[rgba(11,11,12,0.28)] rounded-none text-[16px] placeholder:text-[#5C5A55]/55 tabular-nums outline-none focus:border-[#0B0B0C] transition-colors"
+                    />
+                  </label>
                 </div>
 
                 {/* Photos upload (up to 5) */}
                 <div className="space-y-3">
-                  <label className="inline-flex items-center gap-2 h-11 px-4 border border-[rgba(11,11,12,0.25)] text-[14px] cursor-pointer hover:border-[#0B0B0C]">
+                  <label className="pressable btn-outline-subtle inline-flex items-center gap-2 h-11 px-4 text-[14px] font-medium cursor-pointer">
                     <Upload size={16} strokeWidth={1.5} />
                     <span>Добавить фото ({tiFiles.length}/5)</span>
                     <input
@@ -218,14 +240,14 @@ export const FinancePage: React.FC = () => {
                       {tiFiles.map((f, idx) => (
                         <span
                           key={`${f.name}-${idx}`}
-                          className="inline-flex items-center gap-2 px-3 h-9 border border-[rgba(11,11,12,0.14)] text-[12px]"
+                          className="inline-flex items-center gap-2 px-3 h-9 rounded-[var(--r-sm)] border border-[rgba(11,11,12,0.14)] text-[12px]"
                         >
                           <span className="truncate max-w-[160px]">{f.name}</span>
                           <button
                             type="button"
                             onClick={() => setTiFiles((prev) => prev.filter((_, i) => i !== idx))}
                             aria-label="Удалить файл"
-                            className="cursor-pointer"
+                            className="pressable cursor-pointer"
                           >
                             <X size={14} strokeWidth={1.5} />
                           </button>
@@ -239,21 +261,26 @@ export const FinancePage: React.FC = () => {
 
                 {tiError && <p role="alert" className="text-[13px] text-[#B42318]">{tiError}</p>}
 
-                <button
-                  type="submit"
-                  disabled={tiSubmitting}
-                  className="h-14 px-8 bg-[#0B0B0C] text-[#F4F2EE] text-[15px] font-semibold cursor-pointer hover:opacity-90 disabled:opacity-50"
-                >
-                  {tiSubmitting ? 'Отправка...' : 'Отправить заявку на трейд-ин'}
-                </button>
+                <SubmitButton
+                  submitting={tiSubmitting}
+                  sent={tiSent}
+                  idleLabel="Отправить заявку на трейд-ин"
+                />
               </form>
             )}
           </div>
         )}
 
         {/* FAQ */}
-        <section className="max-w-[760px] pt-8 space-y-6">
-          <h2 className="text-[26px] leading-[32px] font-medium">Частые вопросы</h2>
+        <section className="max-w-[760px] pt-12 space-y-6">
+          <div className="space-y-1.5">
+            <h2 className="text-[32px] leading-[36px] font-semibold tracking-[-0.015em]">
+              Частые вопросы
+            </h2>
+            <p className="text-[17px] leading-[24px] text-[#5C5A55]">
+              Условия одобрения, сроки и документы
+            </p>
+          </div>
           <FaqAccordion items={FINANCE_FAQ} />
         </section>
       </div>

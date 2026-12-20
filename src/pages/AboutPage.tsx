@@ -1,4 +1,5 @@
 import React from 'react';
+import { SalonImage } from '../components/SalonImage';
 import { useApp } from '../context/AppContext';
 import { ABOUT_DATA } from '../data/about';
 import { getLegalRequisitesLines, MAP_LINKS, TEAM } from '../data/config';
@@ -15,19 +16,17 @@ export const AboutPage: React.FC = () => {
   });
 
   return (
-    <div className="bg-[#F4F2EE] text-[#0B0B0C] py-12 lg:py-20">
-      <div className="max-w-[1440px] mx-auto px-6 space-y-20 lg:space-y-24">
-        <section className="space-y-4 max-w-[60ch]">
-          <h1 className="text-[32px] leading-[36px] font-medium">О салоне</h1>
-          <p className="text-[16px] leading-[26px] text-[#5C5A55]">{ABOUT_DATA.lead}</p>
+    <div className="bg-[#F4F2EE] text-[#0B0B0C] py-12 lg:py-20 pm-fade-in-300">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 space-y-24">
+        <section className="space-y-2 max-w-[60ch]">
+          <h1 className="text-[36px] leading-[40px] font-semibold tracking-[-0.02em]">О салоне</h1>
+          <p className="text-[17px] leading-[24px] text-[#5C5A55]">{ABOUT_DATA.lead}</p>
         </section>
 
-        {/* salon-1.webp & salon-2.webp (<= 50% viewport width on desktop) */}
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* salon-1.webp & salon-2.webp (<= 50% width 3:2 mosaic on all viewports) */}
+        <section className="grid grid-cols-2 gap-3 sm:gap-6">
           {ABOUT_DATA.salonPhotos.map((photo) => (
-            <div key={photo.src} className="w-full aspect-[4/3] overflow-hidden bg-[#E6E3DD]">
-              <img src={photo.src} alt={photo.alt} className="w-full h-full object-cover" />
-            </div>
+            <SalonImage key={photo.src} src={photo.src} alt={photo.alt} />
           ))}
         </section>
 

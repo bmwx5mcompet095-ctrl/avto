@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Minus, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { FaqEntry } from '../types/car';
 
 export const FaqAccordion: React.FC<{ items: FaqEntry[] }> = ({ items }) => {
@@ -16,22 +16,25 @@ export const FaqAccordion: React.FC<{ items: FaqEntry[] }> = ({ items }) => {
               type="button"
               onClick={() => setOpenIdx(isOpen ? null : idx)}
               aria-expanded={isOpen}
-              className="w-full py-5 flex items-center justify-between gap-4 text-left cursor-pointer hover:opacity-75 transition-opacity"
+              className="pressable w-full py-5 flex items-center justify-between gap-4 text-left cursor-pointer hover:opacity-75"
             >
               <span className="text-[16px] leading-[24px] font-medium text-[#0B0B0C]">
                 {item.q}
               </span>
-              {isOpen ? (
-                <Minus size={18} strokeWidth={1.5} className="shrink-0" />
-              ) : (
-                <Plus size={18} strokeWidth={1.5} className="shrink-0" />
-              )}
+              <Plus
+                size={18}
+                strokeWidth={1.5}
+                data-open={isOpen}
+                className="shrink-0 pm-plus-icon"
+              />
             </button>
-            {isOpen && (
-              <p className="pb-5 text-[14px] leading-[22px] text-[#5C5A55] max-w-[60ch]">
-                {item.a}
-              </p>
-            )}
+            <div className="pm-accordion-panel" data-open={isOpen}>
+              <div className="pm-accordion-inner">
+                <p className="pb-5 text-[14px] leading-[22px] text-[#5C5A55] max-w-[60ch]">
+                  {item.a}
+                </p>
+              </div>
+            </div>
           </div>
         );
       })}

@@ -19,8 +19,11 @@ import {
   isPhoneValid,
   minutesToHHMM,
 } from '../utils/format';
+import { BottomSheet } from './BottomSheet';
 import { CarPhotoPlaceholder } from './CarPhotoPlaceholder';
 import { ConsentCheckbox } from './ConsentCheckbox';
+import { SegmentedControl } from './SegmentedControl';
+import { SubmitButton } from './SubmitButton';
 
 const STEP_MIN = 30;
 const DAY_SHORT_RU = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
@@ -230,19 +233,6 @@ export const ViewingBooking: React.FC = () => {
     }
   }, [mode, selectedDateStr]);
 
-  useEffect(() => {
-    if (!bookingOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeBooking();
-    };
-    window.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
-    };
-  }, [bookingOpen, closeBooking]);
-
   const snapToNearestFree = useCallback(
     (rawMinutes: number) => {
       const { openMin, lastStart, free } = dayMeta;
@@ -251,7 +241,6 @@ export const ViewingBooking: React.FC = () => {
       if (free.includes(clamped)) {
         if (clamped !== selectedStartMin) {
           setSelectedStartMin(clamped);
-          navigator.vibrate?.(10);
         }
         setSliderHint('Свободно');
       } else {
@@ -266,7 +255,6 @@ export const ViewingBooking: React.FC = () => {
         }
         if (best !== selectedStartMin) {
           setSelectedStartMin(best);
-          navigator.vibrate?.(10);
         }
         setSliderHint(`Занято, ближайшее ${minutesToHHMM(best)}`);
       }
@@ -425,40 +413,40 @@ export const ViewingBooking: React.FC = () => {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[rgba(11,11,12,0.55)]"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) closeBooking();
-      }}
+    <BottomSheet
+      open={bookingOpen}
+      onClose={closeBooking}
+      ariaLabel={mode === 'testdrive' ? 'Запись на тест-драйв' : 'Запись на просмотр'}
+      maxWidthClass="sm:max-w-[520px]"
     >
       <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={mode === 'testdrive' ? 'Запись на тест-драйв' : 'Запись на просмотр'}
-        className="w-full sm:max-w-[520px] max-h-[94svh] overflow-y-auto bg-[#F4F2EE] text-[#0B0B0C] p-6"
+        className="flex-1 overflow-y-auto px-6 pb-6 pt-1"
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 24px)' }}
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-4 pb-4 border-b border-[rgba(11,11,12,0.14)]">
-          <h2 className="text-[20px] leading-[28px] font-medium">
+        <div
+          className="flex items-center justify-between gap-4 pb-4 border-b border-[rgba(11,11,12,0.14)] pm-sheet-stagger"
+          style={{ animationDelay: '40ms' }}
+        >
+          <h2 className="text-[20px] leading-[28px] font-semibold">
             {confirmed ? 'Заявка отправлена' : 'Запись в салон'}
           </h2>
           <button
             type="button"
             onClick={closeBooking}
             aria-label="Закрыть"
-            className="w-11 h-11 inline-flex items-center justify-center -mr-2 hover:opacity-60 cursor-pointer"
+            className="pressable btn-circle w-10 h-10 inline-flex items-center justify-center -mr-2 cursor-pointer"
           >
-            <X size={20} strokeWidth={1.5} />
+            <X size={20} strokeWidth={1.5} className="pm-close-x" />
           </button>
         </div>
 
         {/* Confirmation Screen */}
         {confirmed ? (
-          <div className="pt-6 space-y-6">
+          <div className="pt-6 space-y-6 pm-fade-in-300">
             {car && (
               <div className="flex items-center gap-4 pb-4 border-b border-[rgba(11,11,12,0.14)]">
-                <div className="w-16 h-12 shrink-0 overflow-hidden bg-[#E6E3DD]">
+                <div className="w-16 h-12 shrink-0 overflow-hidden rounded-[var(--r-sm)] bg-[#E6E3DD]">
                   {carPhoto ? (
                     <img src={carPhoto} alt={car.title} className="w-full h-full object-cover" />
                   ) : (
@@ -510,7 +498,7 @@ export const ViewingBooking: React.FC = () => {
                     phone: siteSettings.phoneDisplay,
                   });
                 }}
-                className="h-14 px-6 border border-[#0B0B0C] text-[#0B0B0C] text-[15px] font-medium inline-flex items-center justify-center gap-2 hover:bg-[#0B0B0C] hover:text-[#F4F2EE] transition-colors cursor-pointer"
+                className="pressable btn-outline h-14 px-6 text-[15px] font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Calendar size={16} strokeWidth={1.5} />
                 <span>Добавить в календарь</span>
@@ -520,7 +508,7 @@ export const ViewingBooking: React.FC = () => {
                 href={MAP_LINKS.route}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="h-14 px-6 bg-[#0B0B0C] text-[#F4F2EE] text-[15px] font-semibold inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity"
+                className="pressable btn-primary h-14 px-6 text-[15px] font-semibold inline-flex items-center justify-center gap-2"
               >
                 <Navigation size={16} strokeWidth={1.5} />
                 <span>Построить маршрут</span>
@@ -531,8 +519,11 @@ export const ViewingBooking: React.FC = () => {
           <form onSubmit={handleSubmit} className="pt-4 space-y-5" noValidate>
             {/* Car summary */}
             {car && (
-              <div className="flex items-center gap-4 pb-4 border-b border-[rgba(11,11,12,0.14)]">
-                <div className="w-16 h-12 shrink-0 overflow-hidden bg-[#E6E3DD]">
+              <div
+                className="flex items-center gap-4 pb-4 border-b border-[rgba(11,11,12,0.14)] pm-sheet-stagger"
+                style={{ animationDelay: '80ms' }}
+              >
+                <div className="w-16 h-12 shrink-0 overflow-hidden rounded-[var(--r-sm)] bg-[#E6E3DD]">
                   {carPhoto ? (
                     <img src={carPhoto} alt={car.title} className="w-full h-full object-cover" />
                   ) : (
@@ -546,34 +537,25 @@ export const ViewingBooking: React.FC = () => {
               </div>
             )}
 
-            {/* Tabs: Тест-драйв | Просмотр */}
-            <div className="grid grid-cols-2 border-b border-[rgba(11,11,12,0.14)]">
-              <button
-                type="button"
-                onClick={() => setMode('testdrive')}
-                className={`h-11 text-[14px] font-medium border-b-2 transition-colors cursor-pointer ${
-                  mode === 'testdrive'
-                    ? 'border-[#0B0B0C] text-[#0B0B0C]'
-                    : 'border-transparent text-[#5C5A55]'
-                }`}
-              >
-                Тест-драйв
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode('view')}
-                className={`h-11 text-[14px] font-medium border-b-2 transition-colors cursor-pointer ${
-                  mode === 'view'
-                    ? 'border-[#0B0B0C] text-[#0B0B0C]'
-                    : 'border-transparent text-[#5C5A55]'
-                }`}
-              >
-                Просмотр
-              </button>
+            {/* Segmented control: Тест-драйв | Просмотр */}
+            <div className="pm-sheet-stagger" style={{ animationDelay: '120ms' }}>
+              <SegmentedControl
+                ariaLabel="Формат визита"
+                fullWidth
+                value={mode}
+                onChange={setMode}
+                options={[
+                  { value: 'testdrive', label: 'Тест-драйв' },
+                  { value: 'view', label: 'Просмотр' },
+                ]}
+              />
             </div>
 
             {/* 7-day date strip */}
-            <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
+            <div
+              className="flex gap-2 overflow-x-auto scrollbar-hide pb-1 pm-sheet-stagger"
+              style={{ animationDelay: '160ms' }}
+            >
               {dateOptions.map((opt) => {
                 const active = opt.dateStr === activeDateOpt?.dateStr;
                 return (
@@ -584,10 +566,10 @@ export const ViewingBooking: React.FC = () => {
                       setSelectedDateStr(opt.dateStr);
                       setSliderHint('');
                     }}
-                    className={`h-10 px-3 text-[13px] whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+                    className={`pressable h-10 px-3.5 text-[13px] font-medium whitespace-nowrap shrink-0 rounded-[var(--r-sm)] cursor-pointer ${
                       active
-                        ? 'bg-[#0B0B0C] text-[#F4F2EE] border-[#0B0B0C]'
-                        : 'bg-transparent text-[#0B0B0C] border-[rgba(11,11,12,0.14)] hover:border-[#0B0B0C]'
+                        ? 'btn-primary'
+                        : 'btn-outline-subtle'
                     }`}
                   >
                     {opt.label}
@@ -597,34 +579,10 @@ export const ViewingBooking: React.FC = () => {
             </div>
 
             {/* Time Slider */}
-            {dayMeta.free.length === 0 ? (
-              <div className="py-4 border-y border-[rgba(11,11,12,0.14)] space-y-3">
-                <p className="text-[14px] text-[#0B0B0C]">На эту дату всё занято.</p>
-                {nearestAvailable && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedDateStr(nearestAvailable.dateOpt.dateStr);
-                      setSelectedStartMin(nearestAvailable.startMin);
-                      setSliderHint('Свободно');
-                    }}
-                    className="text-[14px] underline underline-offset-4 cursor-pointer"
-                  >
-                    Ближайшее: {nearestAvailable.dateOpt.label.toLowerCase()} {minutesToHHMM(nearestAvailable.startMin)} →
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="flex items-end justify-between gap-3">
-                  <div>
-                    <p className="text-[32px] leading-[36px] font-medium tabular-nums">
-                      {timeRange}
-                    </p>
-                    <p className="text-[12px] text-[#5C5A55] mt-1">
-                      {sliderHint || 'Свободно'}
-                    </p>
-                  </div>
+            <div className="pm-sheet-stagger" style={{ animationDelay: '200ms' }}>
+              {dayMeta.free.length === 0 ? (
+                <div className="py-4 border-y border-[rgba(11,11,12,0.14)] space-y-3">
+                  <p className="text-[14px] text-[#0B0B0C]">На эту дату всё занято.</p>
                   {nearestAvailable && (
                     <button
                       type="button"
@@ -633,89 +591,122 @@ export const ViewingBooking: React.FC = () => {
                         setSelectedStartMin(nearestAvailable.startMin);
                         setSliderHint('Свободно');
                       }}
-                      className="text-[12px] text-[#0B0B0C] underline underline-offset-2 text-right shrink-0 cursor-pointer"
+                      className="link-draw text-[14px] cursor-pointer"
                     >
-                      Ближайшее: {nearestAvailable.dateOpt.label.toLowerCase()} {minutesToHHMM(nearestAvailable.startMin)}
+                      <span>
+                        Ближайшее: {nearestAvailable.dateOpt.label.toLowerCase()} {minutesToHHMM(nearestAvailable.startMin)}
+                      </span>
+                      <span className="arrow-nudge">→</span>
                     </button>
                   )}
                 </div>
-
-                {/* Custom Pointer Slider */}
-                <div
-                  ref={trackRef}
-                  role="slider"
-                  tabIndex={0}
-                  aria-label="Выбор времени"
-                  aria-valuemin={dayMeta.openMin}
-                  aria-valuemax={dayMeta.lastStart}
-                  aria-valuenow={selectedStartMin}
-                  aria-valuetext={`${startStr}, ${hasFreeSlotOnDate ? 'свободно' : 'занято'}`}
-                  onPointerDown={onPointerDown}
-                  onPointerMove={onPointerMove}
-                  onPointerUp={onPointerUp}
-                  onPointerCancel={onPointerUp}
-                  onKeyDown={onSliderKeyDown}
-                  className="relative h-12 flex items-center select-none touch-none cursor-pointer"
-                >
-                  {/* Base 2px track */}
-                  <div className="relative w-full h-[6px] bg-[rgba(11,11,12,0.14)]">
-                    {segmentStates.map((seg, i) =>
-                      seg.blocked ? (
-                        <div
-                          key={i}
-                          className="absolute top-0 bottom-0 pm-hatch"
-                          style={{ left: `${seg.left}%`, width: `${seg.width}%` }}
-                        />
-                      ) : null
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex items-end justify-between gap-3">
+                    <div>
+                      <p className="text-[32px] leading-[36px] font-semibold tabular-nums tracking-[-0.015em]">
+                        {timeRange}
+                      </p>
+                      <p className="text-[12px] text-[#5C5A55] mt-1">
+                        {sliderHint || 'Свободно'}
+                      </p>
+                    </div>
+                    {nearestAvailable && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedDateStr(nearestAvailable.dateOpt.dateStr);
+                          setSelectedStartMin(nearestAvailable.startMin);
+                          setSliderHint('Свободно');
+                        }}
+                        className="link-draw text-[12px] text-[#0B0B0C] text-right shrink-0 cursor-pointer"
+                      >
+                        <span>
+                          Ближайшее: {nearestAvailable.dateOpt.label.toLowerCase()} {minutesToHHMM(nearestAvailable.startMin)}
+                        </span>
+                      </button>
                     )}
-                    {/* Active thumb bar 2x28px */}
-                    <div
-                      className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-[3px] h-[28px] bg-[#0B0B0C]"
-                      style={{ left: `${pct}%` }}
-                    >
-                      <span className="sr-only">{startStr}</span>
+                  </div>
+
+                  {/* Custom Pointer Slider */}
+                  <div
+                    ref={trackRef}
+                    role="slider"
+                    tabIndex={0}
+                    aria-label="Выбор времени"
+                    aria-valuemin={dayMeta.openMin}
+                    aria-valuemax={dayMeta.lastStart}
+                    aria-valuenow={selectedStartMin}
+                    aria-valuetext={`${startStr}, ${hasFreeSlotOnDate ? 'свободно' : 'занято'}`}
+                    onPointerDown={onPointerDown}
+                    onPointerMove={onPointerMove}
+                    onPointerUp={onPointerUp}
+                    onPointerCancel={onPointerUp}
+                    onKeyDown={onSliderKeyDown}
+                    className="relative h-12 flex items-center select-none touch-none cursor-pointer"
+                  >
+                    <div className="relative w-full h-[6px] rounded-full bg-[rgba(11,11,12,0.14)] overflow-visible">
+                      {segmentStates.map((seg, i) =>
+                        seg.blocked ? (
+                          <div
+                            key={i}
+                            className="absolute top-0 bottom-0 pm-hatch"
+                            style={{ left: `${seg.left}%`, width: `${seg.width}%` }}
+                          />
+                        ) : null
+                      )}
+                      {/* Active thumb bar */}
+                      <div
+                        className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-[4px] h-[28px] rounded-full bg-[#0B0B0C]"
+                        style={{ left: `${pct}%`, transition: draggingRef.current ? 'none' : 'left 180ms var(--ease-out)' }}
+                      >
+                        <span className="sr-only">{startStr}</span>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Hour ticks */}
-                <div className="relative h-4 -mt-2 text-[12px] text-[#5C5A55] tabular-nums">
-                  {hourTicks.map((m) => {
-                    const tickPct = ((m - dayMeta.openMin) / totalSpan) * 100;
-                    return (
-                      <span
-                        key={m}
-                        className="absolute -translate-x-1/2"
-                        style={{ left: `${tickPct}%` }}
-                      >
-                        {minutesToHHMM(m)}
-                      </span>
-                    );
-                  })}
-                </div>
+                  {/* Hour ticks */}
+                  <div className="relative h-4 -mt-2 text-[12px] text-[#5C5A55] tabular-nums">
+                    {hourTicks.map((m) => {
+                      const tickPct = ((m - dayMeta.openMin) / totalSpan) * 100;
+                      return (
+                        <span
+                          key={m}
+                          className="absolute -translate-x-1/2"
+                          style={{ left: `${tickPct}%` }}
+                        >
+                          {minutesToHHMM(m)}
+                        </span>
+                      );
+                    })}
+                  </div>
 
-                {/* -30 / +30 buttons */}
-                <div className="flex items-center justify-between gap-3 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => shiftByStep(-1)}
-                    className="h-10 px-4 border border-[rgba(11,11,12,0.2)] text-[13px] hover:border-[#0B0B0C] cursor-pointer"
-                  >
-                    −30 мин
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => shiftByStep(1)}
-                    className="h-10 px-4 border border-[rgba(11,11,12,0.2)] text-[13px] hover:border-[#0B0B0C] cursor-pointer"
-                  >
-                    +30 мин
-                  </button>
+                  {/* -30 / +30 buttons */}
+                  <div className="flex items-center justify-between gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => shiftByStep(-1)}
+                      className="pressable btn-outline-subtle h-10 px-4 text-[13px] font-medium cursor-pointer"
+                    >
+                      −30 мин
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => shiftByStep(1)}
+                      className="pressable btn-outline-subtle h-10 px-4 text-[13px] font-medium cursor-pointer"
+                    >
+                      +30 мин
+                    </button>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
 
             {/* Name & Phone */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-1">
+            <div
+              className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-1 pm-sheet-stagger"
+              style={{ animationDelay: '240ms' }}
+            >
               <label className="block space-y-1.5">
                 <span className="block text-[12px] leading-[16px] text-[#5C5A55]">Имя</span>
                 <input
@@ -748,7 +739,9 @@ export const ViewingBooking: React.FC = () => {
             )}
 
             {/* Consent ABOVE submit button */}
-            <ConsentCheckbox checked={consent} onChange={setConsent} id="booking-consent" />
+            <div className="pm-sheet-stagger" style={{ animationDelay: '280ms' }}>
+              <ConsentCheckbox checked={consent} onChange={setConsent} id="booking-consent" />
+            </div>
 
             {errorHint && (
               <p role="alert" className="text-[13px] text-[#B42318]">
@@ -756,24 +749,22 @@ export const ViewingBooking: React.FC = () => {
               </p>
             )}
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className={`w-full h-14 text-[15px] font-semibold transition-opacity cursor-pointer disabled:cursor-wait ${
-                submitting || isValid
-                  ? 'bg-[#0B0B0C] text-[#F4F2EE] hover:opacity-90'
-                  : 'bg-[#0B0B0C]/45 text-[#F4F2EE]'
-              }`}
-            >
-              {submitting
-                ? 'Отправляем…'
-                : activeDateOpt
-                  ? `Записаться на ${startStr}, ${activeDateOpt.longLabel}`
-                  : 'Записаться'}
-            </button>
+            <div className="pm-sheet-stagger" style={{ animationDelay: '320ms' }}>
+              <SubmitButton
+                submitting={submitting}
+                sent={confirmed}
+                fullWidth
+                idleLabel={
+                  activeDateOpt
+                    ? `Записаться на ${startStr}, ${activeDateOpt.longLabel}`
+                    : 'Записаться'
+                }
+                className={!submitting && !isValid ? 'opacity-60' : ''}
+              />
+            </div>
           </form>
         )}
       </div>
-    </div>
+    </BottomSheet>
   );
 };

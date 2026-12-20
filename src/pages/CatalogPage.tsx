@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowUpDown, Bell, Check, Columns2, Rows2, SlidersHorizontal, X } from 'lucide-react';
+import { BottomSheet } from '../components/BottomSheet';
 import { BrandLogoStrip } from '../components/BrandLogoStrip';
 import { CarCard } from '../components/CarCard';
 import { DualRangeSlider } from '../components/DualRangeSlider';
 import { LeadForm } from '../components/LeadForm';
+import { SegmentedControl } from '../components/SegmentedControl';
 import { SubscriptionForm } from '../components/SubscriptionForm';
 import { useApp } from '../context/AppContext';
 import { COLOR_SWATCHES, SALON_NAME } from '../data/config';
@@ -298,32 +300,35 @@ export const CatalogPage: React.FC = () => {
     <div className="bg-[#F4F2EE] text-[#0B0B0C] min-h-[70svh]">
       {/* Page Title */}
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 pt-10 pb-6 space-y-2">
-        <h1 className="text-[32px] leading-[36px] font-medium tabular-nums">
+        <h1 className="text-[36px] leading-[40px] font-semibold tracking-[-0.02em] tabular-nums">
           В наличии {headingCount}
         </h1>
         {orderCars.length > 0 && (
-          <p className="text-[14px] text-[#5C5A55] tabular-nums">
+          <p className="text-[17px] leading-[24px] text-[#5C5A55] tabular-nums">
             Под заказ:{' '}
             <button
               type="button"
               onClick={() => updateParam({ status: status === 'order' ? null : 'order' })}
-              className="underline underline-offset-4 text-[#0B0B0C] cursor-pointer"
+              className="link-draw text-[#0B0B0C] cursor-pointer"
             >
-              {orderCars.length}
+              <span>{orderCars.length}</span>
             </button>
           </p>
         )}
       </div>
 
-      {/* Sticky Toolbar: Row 1 = Filters + Sort two buttons; Row 2 = Search + 1/2 column toggle */}
-      <div className="sticky top-[68px] z-20 bg-[#F4F2EE] border-y border-[rgba(11,11,12,0.14)]">
+      {/* Sticky Toolbar: Row 1 = Filters + Sort two buttons; Row 2 = Search + 1/2 column segmented control */}
+      <div
+        className="sticky z-20 bg-[#F4F2EE]/85 backdrop-blur-md border-y border-[rgba(11,11,12,0.12)] transition-[top] duration-300"
+        style={{ top: 'var(--header-offset, 68px)' }}
+      >
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 space-y-2.5">
           {/* Row 1: Two buttons side-by-side */}
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="h-11 px-3 border border-[#0B0B0C] text-[14px] font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap min-w-0 cursor-pointer hover:bg-[#0B0B0C] hover:text-[#F4F2EE] transition-colors tabular-nums"
+              className="pressable btn-outline h-11 px-3 text-[14px] font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap min-w-0 cursor-pointer tabular-nums"
             >
               <SlidersHorizontal size={16} strokeWidth={1.5} className="shrink-0" />
               <span className="truncate">
@@ -337,7 +342,7 @@ export const CatalogPage: React.FC = () => {
                 onClick={() => setSortOpen((v) => !v)}
                 aria-expanded={sortOpen}
                 aria-haspopup="listbox"
-                className="w-full h-11 px-3 border border-[rgba(11,11,12,0.28)] text-[14px] font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap min-w-0 cursor-pointer hover:border-[#0B0B0C] transition-colors"
+                className="pressable btn-outline-subtle w-full h-11 px-3 text-[14px] font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap min-w-0 cursor-pointer"
               >
                 <ArrowUpDown size={15} strokeWidth={1.5} className="shrink-0" />
                 <span className="truncate">{sort === 'newest' ? 'Сортировка' : currentSortLabel}</span>
@@ -347,7 +352,7 @@ export const CatalogPage: React.FC = () => {
                 <ul
                   role="listbox"
                   aria-label="Варианты сортировки"
-                  className="absolute right-0 top-[calc(100%+4px)] w-full min-w-[200px] bg-[#F4F2EE] border border-[#0B0B0C] z-30 py-1 pm-fade-in-300"
+                  className="absolute right-0 top-[calc(100%+6px)] w-full min-w-[200px] bg-[#F4F2EE]/95 backdrop-blur-md border border-[rgba(11,11,12,0.16)] rounded-[var(--r-sm)] z-30 py-1 pm-fade-in-300 overflow-hidden"
                 >
                   {SORT_OPTIONS.map((opt) => {
                     const active = opt.value === sort;
@@ -359,7 +364,7 @@ export const CatalogPage: React.FC = () => {
                             updateParam({ sort: opt.value });
                             setSortOpen(false);
                           }}
-                          className={`w-full px-3.5 py-2.5 text-left text-[14px] flex items-center justify-between gap-3 cursor-pointer hover:bg-[#ECE9E3] ${
+                          className={`pressable w-full px-3.5 py-2.5 text-left text-[14px] flex items-center justify-between gap-3 cursor-pointer hover:bg-[#ECE9E3] ${
                             active ? 'font-medium text-[#0B0B0C]' : 'text-[#5C5A55]'
                           }`}
                         >
@@ -374,7 +379,7 @@ export const CatalogPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Row 2: Search on its own line + 1/2 column toggle */}
+          {/* Row 2: Search on its own line + 1/2 column segmented control */}
           <div className="flex items-center gap-2.5">
             <input
               type="search"
@@ -382,40 +387,28 @@ export const CatalogPage: React.FC = () => {
               onChange={(e) => updateParam({ q: e.target.value || null })}
               placeholder="Поиск по названию"
               aria-label="Поиск по названию"
-              className="flex-1 min-w-0 h-11 px-3 bg-transparent border border-[rgba(11,11,12,0.2)] text-[14px] outline-none focus:border-[#0B0B0C]"
+              className="flex-1 min-w-0 h-11 px-3.5 bg-transparent border border-[rgba(11,11,12,0.18)] rounded-[var(--r-sm)] text-[14px] outline-none focus:border-[#0B0B0C] transition-colors"
             />
 
-            <div
-              role="group"
-              aria-label="Количество колонок"
-              className="inline-flex border border-[rgba(11,11,12,0.2)] shrink-0 lg:hidden"
-            >
-              <button
-                type="button"
-                onClick={() => setColumns(1)}
-                aria-pressed={columns === 1}
-                aria-label="1 колонка"
-                className={`w-10 h-11 inline-flex items-center justify-center gap-0.5 text-[12px] cursor-pointer transition-colors ${
-                  columns === 1
-                    ? 'bg-[#0B0B0C] text-[#F4F2EE]'
-                    : 'bg-transparent text-[#5C5A55] hover:text-[#0B0B0C]'
-                }`}
-              >
-                <Rows2 size={15} strokeWidth={1.5} />
-              </button>
-              <button
-                type="button"
-                onClick={() => setColumns(2)}
-                aria-pressed={columns === 2}
-                aria-label="2 колонки"
-                className={`w-10 h-11 inline-flex items-center justify-center gap-0.5 text-[12px] border-l border-[rgba(11,11,12,0.2)] cursor-pointer transition-colors ${
-                  columns === 2
-                    ? 'bg-[#0B0B0C] text-[#F4F2EE]'
-                    : 'bg-transparent text-[#5C5A55] hover:text-[#0B0B0C]'
-                }`}
-              >
-                <Columns2 size={15} strokeWidth={1.5} />
-              </button>
+            <div className="shrink-0 lg:hidden">
+              <SegmentedControl
+                size="sm"
+                ariaLabel="Количество колонок"
+                value={columns}
+                onChange={setColumns}
+                options={[
+                  {
+                    value: 1,
+                    ariaLabel: '1 колонка',
+                    label: <Rows2 size={15} strokeWidth={1.5} />,
+                  },
+                  {
+                    value: 2,
+                    ariaLabel: '2 колонки',
+                    label: <Columns2 size={15} strokeWidth={1.5} />,
+                  },
+                ]}
+              />
             </div>
           </div>
         </div>
@@ -429,7 +422,7 @@ export const CatalogPage: React.FC = () => {
               key={tag.label}
               type="button"
               onClick={tag.clear}
-              className="underline underline-offset-4 hover:opacity-65 cursor-pointer inline-flex items-center gap-1 tabular-nums"
+              className="link-draw cursor-pointer inline-flex items-center gap-1 tabular-nums"
             >
               <span>{tag.label}</span>
               <X size={13} strokeWidth={1.5} />
@@ -439,7 +432,7 @@ export const CatalogPage: React.FC = () => {
             <button
               type="button"
               onClick={resetAll}
-              className="text-[#5C5A55] hover:text-[#0B0B0C] cursor-pointer"
+              className="pressable text-[#5C5A55] hover:text-[#0B0B0C] cursor-pointer"
             >
               Сбросить
             </button>
@@ -449,7 +442,7 @@ export const CatalogPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setSubscribeOpen((v) => !v)}
-          className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#0B0B0C] underline underline-offset-4 cursor-pointer hover:opacity-65 ml-auto"
+          className="link-draw inline-flex items-center gap-1.5 text-[13px] font-medium text-[#0B0B0C] cursor-pointer ml-auto"
         >
           <Bell size={14} strokeWidth={1.5} />
           <span>Сообщать о новых поступлениях</span>
@@ -459,16 +452,16 @@ export const CatalogPage: React.FC = () => {
       {/* Expandable Subscription Card */}
       {subscribeOpen && (
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 pt-4 pm-fade-in-300">
-          <div className="border border-[rgba(11,11,12,0.18)] bg-[#ECE9E3]/60 p-5 sm:p-6 max-w-[680px] space-y-4">
+          <div className="border border-[rgba(11,11,12,0.14)] rounded-[var(--r-md)] bg-[#ECE9E3]/60 p-5 sm:p-6 max-w-[680px] space-y-4">
             <div className="flex items-start justify-between gap-4">
-              <h2 className="text-[18px] font-medium">Сообщать о новых поступлениях</h2>
+              <h2 className="text-[18px] font-semibold">Сообщать о новых поступлениях</h2>
               <button
                 type="button"
                 onClick={() => setSubscribeOpen(false)}
                 aria-label="Закрыть форму подписки"
-                className="w-8 h-8 inline-flex items-center justify-center cursor-pointer hover:opacity-65 shrink-0"
+                className="pressable btn-circle w-9 h-9 inline-flex items-center justify-center cursor-pointer shrink-0 -mr-1 -mt-1"
               >
-                <X size={18} strokeWidth={1.5} />
+                <X size={18} strokeWidth={1.5} className="pm-close-x" />
               </button>
             </div>
             <SubscriptionForm
@@ -515,9 +508,9 @@ export const CatalogPage: React.FC = () => {
             <button
               type="button"
               onClick={resetAll}
-              className="text-[14px] underline underline-offset-4 cursor-pointer"
+              className="link-draw text-[14px] cursor-pointer"
             >
-              Сбросить фильтры
+              <span>Сбросить фильтры</span>
             </button>
           </div>
         ) : (
@@ -529,12 +522,13 @@ export const CatalogPage: React.FC = () => {
                   : 'grid-cols-1 gap-x-6 gap-y-10'
               } md:grid-cols-2 lg:grid-cols-3`}
             >
-              {visibleCars.map((car) => (
+              {visibleCars.map((car, idx) => (
                 <CarCard
                   key={car.id}
                   car={car}
                   variant="catalog"
                   compact={columns === 2}
+                  revealDelay={(idx % 6) * 60}
                 />
               ))}
             </div>
@@ -544,7 +538,7 @@ export const CatalogPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setVisibleCount((n) => n + 24)}
-                  className="h-14 px-10 border border-[#0B0B0C] text-[15px] font-medium hover:bg-[#0B0B0C] hover:text-[#F4F2EE] transition-colors cursor-pointer"
+                  className="pressable btn-outline h-14 px-10 text-[15px] font-medium cursor-pointer"
                 >
                   Показать ещё 24
                 </button>
@@ -557,7 +551,7 @@ export const CatalogPage: React.FC = () => {
       {/* Sticky Compare Bar */}
       {compareIds.length > 0 && (
         <div
-          className="fixed bottom-0 inset-x-0 z-30 bg-[#0B0B0C] text-[#F4F2EE] border-t border-[rgba(244,242,238,0.16)]"
+          className="fixed bottom-0 inset-x-0 z-30 bg-[#0B0B0C]/92 backdrop-blur-md text-[#F4F2EE] border-t border-[rgba(244,242,238,0.16)] pm-fade-in-300"
           style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         >
           <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
@@ -566,334 +560,327 @@ export const CatalogPage: React.FC = () => {
             </span>
             <Link
               to="/compare"
-              className="text-[14px] font-medium underline underline-offset-4 whitespace-nowrap tabular-nums"
+              className="link-draw text-[14px] font-medium whitespace-nowrap tabular-nums"
             >
-              Сравнить ({compareIds.length}) →
+              <span>Сравнить ({compareIds.length})</span>
+              <span className="arrow-nudge">→</span>
             </Link>
           </div>
         </div>
       )}
 
-      {/* Full-Screen Filters Drawer */}
-      {drawerOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Фильтры каталога"
-          className="fixed inset-0 z-50 bg-[#F4F2EE] text-[#0B0B0C] flex flex-col"
-          style={{ paddingTop: 'env(safe-area-inset-top)' }}
-        >
-          <div className="px-4 sm:px-6 py-4 border-b border-[rgba(11,11,12,0.14)] flex items-center justify-between">
-            <h2 className="text-[20px] font-medium">Фильтры</h2>
-            <div className="flex items-center gap-6">
-              <button
-                type="button"
-                onClick={resetAll}
-                className="text-[14px] text-[#5C5A55] hover:text-[#0B0B0C] cursor-pointer"
-              >
-                Сбросить
-              </button>
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(false)}
-                aria-label="Закрыть фильтры"
-                className="w-10 h-10 inline-flex items-center justify-center cursor-pointer"
-              >
-                <X size={20} strokeWidth={1.5} />
-              </button>
-            </div>
-          </div>
-
-          <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-6">
-            <div className="max-w-[760px] mx-auto space-y-8">
-              {/* Status */}
-              <div className="space-y-3">
-                <p className="caption-label text-[#5C5A55]">Статус</p>
-                <div className="flex flex-wrap gap-2">
-                  {[
-                    { value: '', label: 'Все' },
-                    { value: 'in_stock', label: 'В наличии' },
-                    { value: 'order', label: 'Под заказ' },
-                  ].map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => updateParam({ status: opt.value || null })}
-                      className={`h-10 px-4 border text-[14px] cursor-pointer ${
-                        status === opt.value
-                          ? 'bg-[#0B0B0C] text-[#F4F2EE] border-[#0B0B0C]'
-                          : 'border-[rgba(11,11,12,0.2)]'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Brand -> Model -> Generation */}
-              <div className="space-y-4">
-                <p className="caption-label text-[#5C5A55]">Марка</p>
-                <BrandLogoStrip
-                  cars={publicCars}
-                  activeBrand={brand}
-                  onSelectBrand={(b) =>
-                    updateParam({ brand: b === brand ? null : b, model: null, generation: null })
-                  }
-                />
-
-                {modelOptions.length > 0 && (
-                  <div className="space-y-2 pt-2">
-                    <p className="text-[12px] text-[#5C5A55]">Модель</p>
-                    <div className="flex flex-wrap gap-2">
-                      {modelOptions.map((m) => (
-                        <button
-                          key={m}
-                          type="button"
-                          onClick={() => updateParam({ model: m === model ? null : m, generation: null })}
-                          className={`h-9 px-3 border text-[13px] cursor-pointer ${
-                            model === m
-                              ? 'bg-[#0B0B0C] text-[#F4F2EE] border-[#0B0B0C]'
-                              : 'border-[rgba(11,11,12,0.2)]'
-                          }`}
-                        >
-                          {m}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {generationOptions.length > 0 && (
-                  <div className="space-y-2 pt-2">
-                    <p className="text-[12px] text-[#5C5A55]">Поколение</p>
-                    <div className="flex flex-wrap gap-2">
-                      {generationOptions.map((g) => (
-                        <button
-                          key={g}
-                          type="button"
-                          onClick={() => updateParam({ generation: g === generation ? null : g })}
-                          className={`h-9 px-3 border text-[13px] cursor-pointer ${
-                            generation === g
-                              ? 'bg-[#0B0B0C] text-[#F4F2EE] border-[#0B0B0C]'
-                              : 'border-[rgba(11,11,12,0.2)]'
-                          }`}
-                        >
-                          {g}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Price Slider + Histogram */}
-              <div className="space-y-2">
-                <div className="flex justify-between text-[14px] tabular-nums">
-                  <span className="caption-label text-[#5C5A55]">Цена</span>
-                  <span>
-                    {formatPrice(minPrice)} — {formatPrice(maxPrice)}
-                  </span>
-                </div>
-                <DualRangeSlider
-                  label="Цена"
-                  min={bounds.minPrice}
-                  max={bounds.maxPrice}
-                  step={500000}
-                  valueMin={minPrice}
-                  valueMax={maxPrice}
-                  histogram={priceHistogram}
-                  onChange={(lo, hi) =>
-                    updateParam({
-                      minPrice: lo > bounds.minPrice ? lo : null,
-                      maxPrice: hi < bounds.maxPrice ? hi : null,
-                    })
-                  }
-                />
-              </div>
-
-              {/* Year from-to */}
-              <div className="grid grid-cols-2 gap-4">
-                <label className="space-y-1">
-                  <span className="caption-label text-[#5C5A55]">Год от</span>
-                  <input
-                    type="number"
-                    min={bounds.minYear}
-                    max={maxYear}
-                    value={minYear}
-                    onChange={(e) => updateParam({ minYear: Number(e.target.value) || null })}
-                    className="w-full h-11 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[14px] tabular-nums"
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="caption-label text-[#5C5A55]">Год до</span>
-                  <input
-                    type="number"
-                    min={minYear}
-                    max={bounds.maxYear}
-                    value={maxYear}
-                    onChange={(e) => updateParam({ maxYear: Number(e.target.value) || null })}
-                    className="w-full h-11 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[14px] tabular-nums"
-                  />
-                </label>
-              </div>
-
-              {/* Mileage Slider + Histogram + Quick steps */}
-              <div className="space-y-3">
-                <div className="flex justify-between text-[14px] tabular-nums">
-                  <span className="caption-label text-[#5C5A55]">Пробег</span>
-                  <span>до {formatMileage(maxMileage)}</span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {[10000, 50000, 100000].map((val) => (
-                    <button
-                      key={val}
-                      type="button"
-                      onClick={() => updateParam({ maxMileage: val })}
-                      className={`h-9 px-3 border text-[13px] tabular-nums cursor-pointer ${
-                        maxMileage === val
-                          ? 'bg-[#0B0B0C] text-[#F4F2EE] border-[#0B0B0C]'
-                          : 'border-[rgba(11,11,12,0.2)]'
-                      }`}
-                    >
-                      до {val.toLocaleString('ru-RU')} км
-                    </button>
-                  ))}
-                </div>
-                <DualRangeSlider
-                  label="Пробег"
-                  min={0}
-                  max={bounds.maxMileage}
-                  step={5000}
-                  valueMin={0}
-                  valueMax={maxMileage}
-                  histogram={mileageHistogram}
-                  onChange={(_, hi) => updateParam({ maxMileage: hi < bounds.maxMileage ? hi : null })}
-                />
-              </div>
-
-              {/* Min power */}
-              <label className="block space-y-2 max-w-[240px]">
-                <span className="caption-label text-[#5C5A55]">Мощность от, л.с.</span>
-                <input
-                  type="number"
-                  min={0}
-                  step={50}
-                  value={minPower || ''}
-                  placeholder="Любая"
-                  onChange={(e) => updateParam({ minPower: Number(e.target.value) || null })}
-                  className="w-full h-11 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[14px] tabular-nums"
-                />
-              </label>
-
-              {/* Body (multi) */}
-              <div className="space-y-3">
-                <p className="caption-label text-[#5C5A55]">Кузов</p>
-                <div className="flex flex-wrap gap-2">
-                  {BODY_OPTIONS.map((b) => (
-                    <button
-                      key={b}
-                      type="button"
-                      onClick={() => toggleBody(b)}
-                      className={`h-10 px-4 border text-[14px] cursor-pointer ${
-                        bodies.includes(b)
-                          ? 'bg-[#0B0B0C] text-[#F4F2EE] border-[#0B0B0C]'
-                          : 'border-[rgba(11,11,12,0.2)]'
-                      }`}
-                    >
-                      {b}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Gearbox / Drive / Fuel */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-                <div className="space-y-2">
-                  <p className="caption-label text-[#5C5A55]">Коробка</p>
-                  <select
-                    value={gearbox}
-                    onChange={(e) => updateParam({ gearbox: e.target.value || null })}
-                    className="w-full h-11 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[14px]"
-                  >
-                    <option value="">Любая</option>
-                    {GEARBOX_OPTIONS.map((g) => <option key={g} value={g}>{g}</option>)}
-                  </select>
-                </div>
-                <div className="space-y-2">
-                  <p className="caption-label text-[#5C5A55]">Привод</p>
-                  <select
-                    value={drive}
-                    onChange={(e) => updateParam({ drive: e.target.value || null })}
-                    className="w-full h-11 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[14px]"
-                  >
-                    <option value="">Любой</option>
-                    {DRIVE_OPTIONS.map((d) => <option key={d} value={d}>{d}</option>)}
-                  </select>
-                </div>
-                <div className="space-y-2">
-                  <p className="caption-label text-[#5C5A55]">Топливо</p>
-                  <select
-                    value={fuel}
-                    onChange={(e) => updateParam({ fuel: e.target.value || null })}
-                    className="w-full h-11 px-3 bg-transparent border border-[rgba(11,11,12,0.25)] text-[14px]"
-                  >
-                    <option value="">Любое</option>
-                    {FUEL_OPTIONS.map((f) => <option key={f} value={f}>{f}</option>)}
-                  </select>
-                </div>
-              </div>
-
-              {/* Color swatches */}
-              <div className="space-y-3">
-                <p className="caption-label text-[#5C5A55]">Цвет</p>
-                <div className="flex flex-wrap gap-3">
-                  {COLOR_SWATCHES.map((sw) => {
-                    const active = color === sw.name;
-                    return (
-                      <button
-                        key={sw.name}
-                        type="button"
-                        onClick={() => updateParam({ color: active ? null : sw.name })}
-                        className={`inline-flex items-center gap-2 h-10 px-3 border text-[13px] cursor-pointer ${
-                          active ? 'border-[#0B0B0C] font-medium' : 'border-[rgba(11,11,12,0.18)]'
-                        }`}
-                      >
-                        <span
-                          className="w-4 h-4 border border-[rgba(11,11,12,0.2)]"
-                          style={{ backgroundColor: sw.hex }}
-                        />
-                        <span>{sw.name}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Sticky Drawer Footer */}
-          <div
-            className="px-4 sm:px-6 py-4 border-t border-[rgba(11,11,12,0.14)] bg-[#F4F2EE] flex items-center justify-between gap-4"
-            style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}
-          >
+      {/* Filters Bottom Sheet */}
+      <BottomSheet
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        ariaLabel="Фильтры каталога"
+        maxWidthClass="sm:max-w-[780px]"
+        fullHeight
+      >
+        <div className="px-4 sm:px-6 py-3.5 border-b border-[rgba(11,11,12,0.14)] flex items-center justify-between shrink-0">
+          <h2 className="text-[20px] font-semibold">Фильтры</h2>
+          <div className="flex items-center gap-4">
             <button
               type="button"
               onClick={resetAll}
-              className="text-[14px] text-[#5C5A55] underline underline-offset-4 cursor-pointer"
+              className="pressable text-[14px] text-[#5C5A55] hover:text-[#0B0B0C] cursor-pointer"
             >
               Сбросить
             </button>
             <button
               type="button"
               onClick={() => setDrawerOpen(false)}
-              className="h-14 px-6 sm:px-8 bg-[#0B0B0C] text-[#F4F2EE] text-[15px] font-semibold cursor-pointer tabular-nums"
+              aria-label="Закрыть фильтры"
+              className="pressable btn-circle w-10 h-10 inline-flex items-center justify-center cursor-pointer -mr-1"
             >
-              Показать {filteredCars.length}
+              <X size={20} strokeWidth={1.5} className="pm-close-x" />
             </button>
           </div>
         </div>
-      )}
+
+        <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-6">
+          <div className="max-w-[760px] mx-auto space-y-8">
+            {/* Status */}
+            <div className="space-y-3">
+              <p className="caption-label text-[#5C5A55]">Статус</p>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { value: '', label: 'Все' },
+                  { value: 'in_stock', label: 'В наличии' },
+                  { value: 'order', label: 'Под заказ' },
+                ].map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => updateParam({ status: opt.value || null })}
+                    className={`pressable h-10 px-4 text-[14px] font-medium cursor-pointer ${
+                      status === opt.value ? 'btn-primary' : 'btn-outline-subtle'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Brand -> Model -> Generation */}
+            <div className="space-y-4">
+              <p className="caption-label text-[#5C5A55]">Марка</p>
+              <BrandLogoStrip
+                cars={publicCars}
+                activeBrand={brand}
+                onSelectBrand={(b) =>
+                  updateParam({ brand: b === brand ? null : b, model: null, generation: null })
+                }
+              />
+
+              {modelOptions.length > 0 && (
+                <div className="space-y-2 pt-2">
+                  <p className="text-[12px] text-[#5C5A55]">Модель</p>
+                  <div className="flex flex-wrap gap-2">
+                    {modelOptions.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => updateParam({ model: m === model ? null : m, generation: null })}
+                        className={`pressable h-9 px-3.5 text-[13px] font-medium cursor-pointer ${
+                          model === m ? 'btn-primary' : 'btn-outline-subtle'
+                        }`}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {generationOptions.length > 0 && (
+                <div className="space-y-2 pt-2">
+                  <p className="text-[12px] text-[#5C5A55]">Поколение</p>
+                  <div className="flex flex-wrap gap-2">
+                    {generationOptions.map((g) => (
+                      <button
+                        key={g}
+                        type="button"
+                        onClick={() => updateParam({ generation: g === generation ? null : g })}
+                        className={`pressable h-9 px-3.5 text-[13px] font-medium cursor-pointer ${
+                          generation === g ? 'btn-primary' : 'btn-outline-subtle'
+                        }`}
+                      >
+                        {g}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Price Slider + Histogram */}
+            <div className="space-y-2">
+              <div className="flex justify-between text-[14px] tabular-nums">
+                <span className="caption-label text-[#5C5A55]">Цена</span>
+                <span>
+                  {formatPrice(minPrice)} — {formatPrice(maxPrice)}
+                </span>
+              </div>
+              <DualRangeSlider
+                label="Цена"
+                min={bounds.minPrice}
+                max={bounds.maxPrice}
+                step={500000}
+                valueMin={minPrice}
+                valueMax={maxPrice}
+                histogram={priceHistogram}
+                formatValue={formatPrice}
+                onChange={(lo, hi) =>
+                  updateParam({
+                    minPrice: lo > bounds.minPrice ? lo : null,
+                    maxPrice: hi < bounds.maxPrice ? hi : null,
+                  })
+                }
+              />
+            </div>
+
+            {/* Year from-to */}
+            <div className="grid grid-cols-2 gap-4">
+              <label className="space-y-1">
+                <span className="caption-label text-[#5C5A55]">Год от</span>
+                <input
+                  type="number"
+                  min={bounds.minYear}
+                  max={maxYear}
+                  value={minYear}
+                  onChange={(e) => updateParam({ minYear: Number(e.target.value) || null })}
+                  className="w-full h-11 px-3 bg-transparent border border-[rgba(11,11,12,0.22)] rounded-[var(--r-sm)] text-[14px] tabular-nums outline-none focus:border-[#0B0B0C]"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="caption-label text-[#5C5A55]">Год до</span>
+                <input
+                  type="number"
+                  min={minYear}
+                  max={bounds.maxYear}
+                  value={maxYear}
+                  onChange={(e) => updateParam({ maxYear: Number(e.target.value) || null })}
+                  className="w-full h-11 px-3 bg-transparent border border-[rgba(11,11,12,0.22)] rounded-[var(--r-sm)] text-[14px] tabular-nums outline-none focus:border-[#0B0B0C]"
+                />
+              </label>
+            </div>
+
+            {/* Mileage Slider + Histogram + Quick steps */}
+            <div className="space-y-3">
+              <div className="flex justify-between text-[14px] tabular-nums">
+                <span className="caption-label text-[#5C5A55]">Пробег</span>
+                <span>до {formatMileage(maxMileage)}</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {[10000, 50000, 100000].map((val) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => updateParam({ maxMileage: val })}
+                    className={`pressable h-9 px-3.5 text-[13px] font-medium tabular-nums cursor-pointer ${
+                      maxMileage === val ? 'btn-primary' : 'btn-outline-subtle'
+                    }`}
+                  >
+                    до {val.toLocaleString('ru-RU')} км
+                  </button>
+                ))}
+              </div>
+              <DualRangeSlider
+                label="Пробег"
+                min={0}
+                max={bounds.maxMileage}
+                step={5000}
+                valueMin={0}
+                valueMax={maxMileage}
+                histogram={mileageHistogram}
+                formatValue={formatMileage}
+                onChange={(_, hi) => updateParam({ maxMileage: hi < bounds.maxMileage ? hi : null })}
+              />
+            </div>
+
+            {/* Min power */}
+            <label className="block space-y-2 max-w-[240px]">
+              <span className="caption-label text-[#5C5A55]">Мощность от, л.с.</span>
+              <input
+                type="number"
+                min={0}
+                step={50}
+                value={minPower || ''}
+                placeholder="Любая"
+                onChange={(e) => updateParam({ minPower: Number(e.target.value) || null })}
+                className="w-full h-11 px-3 bg-transparent border border-[rgba(11,11,12,0.22)] rounded-[var(--r-sm)] text-[14px] tabular-nums outline-none focus:border-[#0B0B0C]"
+              />
+            </label>
+
+            {/* Body (multi) */}
+            <div className="space-y-3">
+              <p className="caption-label text-[#5C5A55]">Кузов</p>
+              <div className="flex flex-wrap gap-2">
+                {BODY_OPTIONS.map((b) => (
+                  <button
+                    key={b}
+                    type="button"
+                    onClick={() => toggleBody(b)}
+                    className={`pressable h-10 px-4 text-[14px] font-medium cursor-pointer ${
+                      bodies.includes(b) ? 'btn-primary' : 'btn-outline-subtle'
+                    }`}
+                  >
+                    {b}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Gearbox / Drive / Fuel */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+              <div className="space-y-2">
+                <p className="caption-label text-[#5C5A55]">Коробка</p>
+                <select
+                  value={gearbox}
+                  onChange={(e) => updateParam({ gearbox: e.target.value || null })}
+                  className="w-full h-11 px-3 bg-transparent border border-[rgba(11,11,12,0.22)] rounded-[var(--r-sm)] text-[14px] outline-none focus:border-[#0B0B0C]"
+                >
+                  <option value="">Любая</option>
+                  {GEARBOX_OPTIONS.map((g) => <option key={g} value={g}>{g}</option>)}
+                </select>
+              </div>
+              <div className="space-y-2">
+                <p className="caption-label text-[#5C5A55]">Привод</p>
+                <select
+                  value={drive}
+                  onChange={(e) => updateParam({ drive: e.target.value || null })}
+                  className="w-full h-11 px-3 bg-transparent border border-[rgba(11,11,12,0.22)] rounded-[var(--r-sm)] text-[14px] outline-none focus:border-[#0B0B0C]"
+                >
+                  <option value="">Любой</option>
+                  {DRIVE_OPTIONS.map((d) => <option key={d} value={d}>{d}</option>)}
+                </select>
+              </div>
+              <div className="space-y-2">
+                <p className="caption-label text-[#5C5A55]">Топливо</p>
+                <select
+                  value={fuel}
+                  onChange={(e) => updateParam({ fuel: e.target.value || null })}
+                  className="w-full h-11 px-3 bg-transparent border border-[rgba(11,11,12,0.22)] rounded-[var(--r-sm)] text-[14px] outline-none focus:border-[#0B0B0C]"
+                >
+                  <option value="">Любое</option>
+                  {FUEL_OPTIONS.map((f) => <option key={f} value={f}>{f}</option>)}
+                </select>
+              </div>
+            </div>
+
+            {/* Color swatches */}
+            <div className="space-y-3">
+              <p className="caption-label text-[#5C5A55]">Цвет</p>
+              <div className="flex flex-wrap gap-3">
+                {COLOR_SWATCHES.map((sw) => {
+                  const active = color === sw.name;
+                  return (
+                    <button
+                      key={sw.name}
+                      type="button"
+                      onClick={() => updateParam({ color: active ? null : sw.name })}
+                      className={`pressable inline-flex items-center gap-2 h-10 px-3.5 rounded-[var(--r-sm)] border text-[13px] cursor-pointer ${
+                        active
+                          ? 'border-[#0B0B0C] bg-[#0B0B0C] text-[#F4F2EE] font-medium'
+                          : 'border-[rgba(11,11,12,0.18)] text-[#0B0B0C]'
+                      }`}
+                    >
+                      <span
+                        className="w-4 h-4 rounded-full border border-[rgba(11,11,12,0.2)]"
+                        style={{ backgroundColor: sw.hex }}
+                      />
+                      <span>{sw.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Sticky Sheet Footer */}
+        <div
+          className="px-4 sm:px-6 py-4 border-t border-[rgba(11,11,12,0.14)] bg-[#F4F2EE] flex items-center justify-between gap-4 shrink-0"
+          style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}
+        >
+          <button
+            type="button"
+            onClick={resetAll}
+            className="link-draw text-[14px] text-[#5C5A55] hover:text-[#0B0B0C] cursor-pointer"
+          >
+            <span>Сбросить</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(false)}
+            className="pressable btn-primary h-14 px-6 sm:px-8 text-[15px] font-semibold cursor-pointer tabular-nums"
+          >
+            Показать {filteredCars.length}
+          </button>
+        </div>
+      </BottomSheet>
     </div>
   );
 };

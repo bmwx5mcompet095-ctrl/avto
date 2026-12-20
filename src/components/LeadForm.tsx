@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import { trackEvent } from '../utils/analytics';
 import { formatPhoneInput, isPhoneValid } from '../utils/format';
 import { ConsentCheckbox } from './ConsentCheckbox';
+import { SubmitButton } from './SubmitButton';
 
 interface LeadFormProps {
   source: string;
@@ -62,8 +63,8 @@ export const LeadForm: React.FC<LeadFormProps> = ({
 
   if (sent) {
     return (
-      <div className="py-6 border-y border-[rgba(11,11,12,0.14)] space-y-2 pm-fade-in-300">
-        <p className="text-[16px] font-medium">Заявка отправлена</p>
+      <div className="py-6 border-y border-[rgba(11,11,12,0.14)] space-y-3 pm-fade-in-300">
+        <SubmitButton submitting={false} sent={true} idleLabel={submitLabel} sentLabel="Заявка отправлена" />
         <p className="text-[14px] text-[#5C5A55]">Менеджер свяжется с вами в рабочее время.</p>
       </div>
     );
@@ -122,13 +123,7 @@ export const LeadForm: React.FC<LeadFormProps> = ({
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={submitting}
-        className="h-14 px-8 bg-[#0B0B0C] text-[#F4F2EE] text-[15px] font-semibold cursor-pointer hover:opacity-90 disabled:cursor-wait"
-      >
-        {submitting ? 'Отправляем…' : submitLabel}
-      </button>
+      <SubmitButton submitting={submitting} sent={sent} idleLabel={submitLabel} />
     </form>
   );
 };

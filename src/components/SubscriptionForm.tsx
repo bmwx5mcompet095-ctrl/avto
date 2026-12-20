@@ -3,6 +3,8 @@ import { createSubscription } from '../data/repository';
 import { SubscriptionChannel } from '../types/car';
 import { formatPhoneInput, isPhoneValid } from '../utils/format';
 import { ConsentCheckbox } from './ConsentCheckbox';
+import { SegmentedControl } from './SegmentedControl';
+import { SubmitButton } from './SubmitButton';
 
 interface SubscriptionFormProps {
   filters: Record<string, string>;
@@ -65,8 +67,13 @@ export const SubscriptionForm: React.FC<SubscriptionFormProps> = ({
 
   if (sent) {
     return (
-      <div className="py-5 border-y border-[rgba(11,11,12,0.14)] space-y-1.5 pm-fade-in-300">
-        <p className="text-[16px] font-medium">Заявка отправлена</p>
+      <div className="py-5 border-y border-[rgba(11,11,12,0.14)] space-y-3 pm-fade-in-300">
+        <SubmitButton
+          submitting={false}
+          sent={true}
+          idleLabel="Подписаться на поступления"
+          sentLabel="Заявка отправлена"
+        />
         <p className="text-[14px] text-[#5C5A55]">
           Сообщим, когда появятся подходящие автомобили ({filterSummary}).
         </p>
@@ -80,33 +87,20 @@ export const SubscriptionForm: React.FC<SubscriptionFormProps> = ({
         <p className="text-[14px] text-[#5C5A55]">
           Параметры: <span className="text-[#0B0B0C]">{filterSummary}</span>
         </p>
-        <div className="flex gap-2" role="tablist" aria-label="Канал уведомлений">
-          {(
-            [
-              ['phone', 'Телефон'],
-              ['telegram', 'Telegram'],
-            ] as Array<[SubscriptionChannel, string]>
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={channel === id}
-              onClick={() => {
-                setChannel(id);
-                setContact('');
-                setError('');
-              }}
-              className={`h-9 px-4 border text-[13px] cursor-pointer transition-colors ${
-                channel === id
-                  ? 'bg-[#0B0B0C] text-[#F4F2EE] border-[#0B0B0C]'
-                  : 'border-[rgba(11,11,12,0.2)] text-[#0B0B0C]'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          size="sm"
+          ariaLabel="Канал уведомлений"
+          value={channel}
+          onChange={(id) => {
+            setChannel(id);
+            setContact('');
+            setError('');
+          }}
+          options={[
+            { value: 'phone', label: 'Телефон' },
+            { value: 'telegram', label: 'Telegram' },
+          ]}
+        />
       </div>
 
       <label className="block space-y-1.5 max-w-[420px]" htmlFor={`${idPrefix}-contact`}>
@@ -139,13 +133,11 @@ export const SubscriptionForm: React.FC<SubscriptionFormProps> = ({
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={submitting}
-        className="h-12 px-7 bg-[#0B0B0C] text-[#F4F2EE] text-[14px] font-semibold cursor-pointer hover:opacity-90 disabled:cursor-wait"
-      >
-        {submitting ? 'Отправляем…' : 'Подписаться на поступления'}
-      </button>
+      <SubmitButton
+        submitting={submitting}
+        sent={sent}
+        idleLabel="Подписаться на поступления"
+      />
     </form>
   );
 };
