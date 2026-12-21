@@ -35,6 +35,7 @@ export const FinancePage: React.FC = () => {
   const [tiMileage, setTiMileage] = useState('');
   const [tiPhone, setTiPhone] = useState('');
   const [tiName, setTiName] = useState('');
+  const [tiWebsite, setTiWebsite] = useState('');
   const [tiFiles, setTiFiles] = useState<File[]>([]);
   const [tiConsent, setTiConsent] = useState(false);
   const [tiError, setTiError] = useState('');
@@ -86,7 +87,7 @@ export const FinancePage: React.FC = () => {
 
       const tradeInCar = `${tiBrand.trim()} ${tiModel.trim()}`.trim();
       const tradeInSummary = `Трейд-ин: ${tradeInCar}${tiYear ? `, ${tiYear} г.` : ''}${tiMileage ? `, ${tiMileage} км` : ''}`;
-      const page = typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '';
+      const page = typeof window !== 'undefined' ? window.location.href : '';
 
       await submitLead({
         type: 'tradein',
@@ -99,6 +100,7 @@ export const FinancePage: React.FC = () => {
         source: 'finance_tradein',
         photoUrls: uploadedUrls.length > 0 ? uploadedUrls : undefined,
         idempotencyKey: tiIdempotencyKeyRef.current,
+        website: tiWebsite,
       });
       trackEvent('lead_tradein');
       tiIdempotencyKeyRef.current = '';
@@ -170,11 +172,21 @@ export const FinancePage: React.FC = () => {
                   sentLabel="Заявка отправлена"
                 />
                 <p className="text-[14px] text-[#5C5A55]">
-                  Мы свяжемся с вами, чтобы обсудить стоимость зачёта и детали сделки.
+                  Спасибо! Ваша заявка принята. Наш менеджер свяжется с вами.
                 </p>
               </div>
             ) : (
               <form onSubmit={handleTradeInSubmit} className="space-y-6" noValidate>
+                <input
+                  type="text"
+                  name="website"
+                  value={tiWebsite}
+                  onChange={(e) => setTiWebsite(e.target.value)}
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  className="hidden"
+                />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                   <label className="block space-y-1.5">
                     <span className="block text-[12px] leading-[16px] text-[#5C5A55]">Марка</span>

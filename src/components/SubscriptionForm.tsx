@@ -23,6 +23,7 @@ export const SubscriptionForm: React.FC<SubscriptionFormProps> = ({
 }) => {
   const [channel, setChannel] = useState<SubscriptionChannel>('phone');
   const [contact, setContact] = useState('');
+  const [website, setWebsite] = useState('');
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -58,7 +59,7 @@ export const SubscriptionForm: React.FC<SubscriptionFormProps> = ({
       idempotencyKeyRef.current = createLeadIdempotencyKey();
     }
 
-    const page = typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '';
+    const page = typeof window !== 'undefined' ? window.location.href : '';
 
     inFlightRef.current = true;
     setError('');
@@ -73,6 +74,7 @@ export const SubscriptionForm: React.FC<SubscriptionFormProps> = ({
         filterSummary,
         page,
         idempotencyKey: idempotencyKeyRef.current,
+        website,
       });
       idempotencyKeyRef.current = '';
       setSent(true);
@@ -98,7 +100,7 @@ export const SubscriptionForm: React.FC<SubscriptionFormProps> = ({
           sentLabel="Заявка отправлена"
         />
         <p className="text-[14px] text-[#5C5A55]">
-          Сообщим, когда появятся подходящие автомобили ({filterSummary}).
+          Спасибо! Ваша заявка принята. Наш менеджер свяжется с вами.
         </p>
       </div>
     );
@@ -106,6 +108,16 @@ export const SubscriptionForm: React.FC<SubscriptionFormProps> = ({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+      <input
+        type="text"
+        name="website"
+        value={website}
+        onChange={(e) => setWebsite(e.target.value)}
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        className="hidden"
+      />
       <div className="space-y-2">
         <p className="text-[14px] text-[#5C5A55]">
           Параметры: <span className="text-[#0B0B0C]">{filterSummary}</span>

@@ -25,6 +25,7 @@ export const LeadForm: React.FC<LeadFormProps> = ({
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [comment, setComment] = useState('');
+  const [website, setWebsite] = useState('');
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -54,7 +55,7 @@ export const LeadForm: React.FC<LeadFormProps> = ({
     }
 
     const fullComment = [defaultInterest, comment.trim()].filter(Boolean).join(' · ');
-    const page = typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '';
+    const page = typeof window !== 'undefined' ? window.location.href : '';
 
     inFlightRef.current = true;
     setError('');
@@ -70,6 +71,7 @@ export const LeadForm: React.FC<LeadFormProps> = ({
         page,
         source,
         idempotencyKey: idempotencyKeyRef.current,
+        website,
       });
       trackEvent('lead_view', { source });
       idempotencyKeyRef.current = '';
@@ -90,13 +92,23 @@ export const LeadForm: React.FC<LeadFormProps> = ({
     return (
       <div className="py-6 border-y border-[rgba(11,11,12,0.14)] space-y-3 pm-fade-in-300">
         <SubmitButton submitting={false} sent={true} idleLabel={submitLabel} sentLabel="Заявка отправлена" />
-        <p className="text-[14px] text-[#5C5A55]">Менеджер свяжется с вами в рабочее время.</p>
+        <p className="text-[14px] text-[#5C5A55]">Спасибо! Ваша заявка принята. Наш менеджер свяжется с вами.</p>
       </div>
     );
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+      <input
+        type="text"
+        name="website"
+        value={website}
+        onChange={(e) => setWebsite(e.target.value)}
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        className="hidden"
+      />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
         <label className="block space-y-1.5" htmlFor={`${idPrefix}-name`}>
           <span className="block text-[12px] leading-[16px] text-[#5C5A55]">Имя</span>

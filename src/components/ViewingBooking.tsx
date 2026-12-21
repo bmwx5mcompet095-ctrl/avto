@@ -151,6 +151,7 @@ export const ViewingBooking: React.FC = () => {
   const [sliderHint, setSliderHint] = useState<string>('');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [website, setWebsite] = useState('');
   const [consent, setConsent] = useState(false);
   const [errorHint, setErrorHint] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -200,6 +201,7 @@ export const ViewingBooking: React.FC = () => {
     setConfirmed(false);
     setErrorHint('');
     setSliderHint('');
+    setWebsite('');
     idempotencyKeyRef.current = '';
     setMode(bookingPayload.mode || 'testdrive');
     const first = dateOptions[0];
@@ -401,7 +403,7 @@ export const ViewingBooking: React.FC = () => {
 
     const typeLabel = mode === 'testdrive' ? 'Тест-драйв' : 'Просмотр';
     const summaryComment = `${typeLabel}: ${activeDateOpt?.longLabel || selectedDateStr}, ${timeRange}${bookingPayload.note ? ` · ${bookingPayload.note}` : ''}`;
-    const page = typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '';
+    const page = typeof window !== 'undefined' ? window.location.href : '';
 
     inFlightRef.current = true;
     setErrorHint('');
@@ -420,6 +422,7 @@ export const ViewingBooking: React.FC = () => {
         page,
         source: car ? `car:${car.id}` : 'viewing_booking',
         idempotencyKey: idempotencyKeyRef.current,
+        website,
       });
       trackEvent(mode === 'testdrive' ? 'lead_testdrive' : 'lead_view', {
         carId: car?.id,
@@ -516,7 +519,7 @@ export const ViewingBooking: React.FC = () => {
             </dl>
 
             <p className="text-[14px] text-[#5C5A55] leading-[20px]">
-              Менеджер подтвердит запись по телефону или в мессенджере.
+              Спасибо! Ваша заявка принята. Наш менеджер свяжется с вами.
             </p>
 
             <div className="flex flex-col gap-3">
@@ -555,6 +558,16 @@ export const ViewingBooking: React.FC = () => {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="pt-4 space-y-5" noValidate>
+            <input
+              type="text"
+              name="website"
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              className="hidden"
+            />
             {/* Car summary */}
             {car && (
               <div

@@ -160,7 +160,7 @@ function parseLeadPayload(body: unknown): { lead?: NormalizedLead; error?: strin
 
   const car = cleanText(body.car, 160) || cleanText(body.carName, 160);
   const comment = cleanText(body.comment, 1000) || cleanText(body.interest, 1000);
-  const page = cleanText(body.page, 300);
+  const page = cleanText(body.page, 500);
   const source = cleanText(body.source, 80);
   const date = cleanText(body.date, 20);
   const time = cleanText(body.time, 40);
@@ -197,38 +197,41 @@ function formatTelegramMessage(lead: NormalizedLead): string {
 
   const contactLabel = lead.phone.startsWith('@') ? 'Telegram' : 'Телефон';
 
-  const lines: string[] = [
-    '<b>Новая заявка — Prestige Motors</b>',
-    '────────────────────',
-    `<b>Тип заявки:</b> ${escapeHtml(LEAD_TYPE_LABELS[lead.type])}`,
-    `<b>Имя клиента:</b> ${escapeHtml(lead.name)}`,
-    `<b>${contactLabel}:</b> ${escapeHtml(lead.phone)}`,
+  const blocks: string[] = [
+    '<b>НОВАЯ ЗАЯВКА | IS AUTO TRADE</b>',
+    `Тип обращения: ${escapeHtml(LEAD_TYPE_LABELS[lead.type])}`,
   ];
 
+  if (lead.name) {
+    blocks.push(`Имя: ${escapeHtml(lead.name)}`);
+  }
+  if (lead.phone) {
+    blocks.push(`${contactLabel}: ${escapeHtml(lead.phone)}`);
+  }
   if (lead.car) {
-    lines.push(`<b>Автомобиль:</b> ${escapeHtml(lead.car)}`);
+    blocks.push(`Автомобиль: ${escapeHtml(lead.car)}`);
   }
   if (lead.date || lead.time) {
     const visitWhen = [lead.date, lead.time].filter(Boolean).join(', ');
-    lines.push(`<b>Дата и время визита:</b> ${escapeHtml(visitWhen)}`);
+    blocks.push(`Дата и время визита: ${escapeHtml(visitWhen)}`);
   }
   if (lead.comment) {
-    lines.push(`<b>Комментарий:</b> ${escapeHtml(lead.comment)}`);
+    blocks.push(`Комментарий: ${escapeHtml(lead.comment)}`);
   }
   if (lead.page) {
-    lines.push(`<b>Страница:</b> ${escapeHtml(lead.page)}`);
+    blocks.push(`Страница: ${escapeHtml(lead.page)}`);
   } else if (lead.source) {
-    lines.push(`<b>Источник:</b> ${escapeHtml(lead.source)}`);
+    blocks.push(`Источник: ${escapeHtml(lead.source)}`);
   }
   if (lead.photoUrls.length > 0) {
     const links = lead.photoUrls
       .map((url, idx) => `<a href="${escapeHtml(url)}">Фото ${idx + 1}</a>`)
       .join(', ');
-    lines.push(`<b>Фотографии:</b> ${links}`);
+    blocks.push(`Фотографии: ${links}`);
   }
 
-  lines.push('────────────────────', `<i>Отправлено: ${escapeHtml(moscowTime)} (МСК)</i>`);
-  return lines.join('\n');
+  blocks.push(`Дата: ${escapeHtml(moscowTime)} (МСК)`);
+  return blocks.join('\n\n');
 }
 
 function makeFingerprint(lead: NormalizedLead): string {
@@ -257,7 +260,7 @@ export async function handleLeadRequest(
 
   const parsed = parseLeadPayload(rawBody);
   if (parsed.honeypot) {
-    return { status: 200, body: { ok: true, message: 'Заявка отправлена' } };
+    return { status: 200, body: { ok: true, message: 'Спасибо! Ваша заявка принята. Наш менеджер свяжется с вами.' } };
   }
   if (parsed.error || !parsed.lead) {
     return {
@@ -272,7 +275,7 @@ export async function handleLeadRequest(
   if (idempKey && completedKeys.has(idempKey)) {
     return {
       status: 200,
-      body: { ok: true, duplicate: true, message: 'Заявка отправлена' },
+      body: { ok: true, duplicate: true, message: 'Спасибо! Ваша заявка принята. Наш менеджер свяжется с вами.' },
     };
   }
   if (idempKey && inFlightKeys.has(idempKey)) {
@@ -362,7 +365,7 @@ export async function handleLeadRequest(
 
     return {
       status: 200,
-      body: { ok: true, message: 'Заявка отправлена' },
+      body: { ok: true, message: 'Спасибо! Ваша заявка принята. Наш менеджер свяжется с вами.' },
     };
   } catch (err) {
     const isTimeout = err instanceof Error && err.name === 'AbortError';

@@ -42,6 +42,7 @@ export interface CreateLeadInput {
   source: string;
   photoUrls?: string[];
   idempotencyKey?: string;
+  website?: string;
 }
 
 export class LeadSubmitError extends Error {
@@ -78,6 +79,7 @@ interface ApiLeadPayload {
   time?: string;
   photoUrls?: string[];
   idempotencyKey?: string;
+  website?: string;
 }
 
 async function sendLeadToApi(input: ApiLeadPayload, currentPage: string): Promise<void> {
@@ -101,6 +103,7 @@ async function sendLeadToApi(input: ApiLeadPayload, currentPage: string): Promis
         time: input.time?.trim() || '',
         photoUrls: Array.isArray(input.photoUrls) ? input.photoUrls.slice(0, 5) : [],
         idempotencyKey: input.idempotencyKey || '',
+        website: input.website || '',
       }),
     });
 
@@ -195,9 +198,7 @@ export async function deleteVehicleAdmin(carId: string): Promise<void> {
 export async function createLead(input: CreateLeadInput): Promise<string> {
   const currentPage =
     input.page?.trim() ||
-    (typeof window !== 'undefined'
-      ? `${window.location.pathname}${window.location.search}`
-      : '');
+    (typeof window !== 'undefined' ? window.location.href : '');
 
   await sendLeadToApi(input, currentPage);
 
@@ -384,14 +385,13 @@ export interface CreateSubscriptionInput {
   filterSummary: string;
   page?: string;
   idempotencyKey?: string;
+  website?: string;
 }
 
 export async function createSubscription(input: CreateSubscriptionInput): Promise<string> {
   const currentPage =
     input.page?.trim() ||
-    (typeof window !== 'undefined'
-      ? `${window.location.pathname}${window.location.search}`
-      : '');
+    (typeof window !== 'undefined' ? window.location.href : '');
   const summary = (input.filterSummary.trim() || 'Все новые поступления').slice(0, 400);
   const channelLabel = input.channel === 'telegram' ? 'Telegram' : 'Телефон';
 
@@ -404,6 +404,7 @@ export async function createSubscription(input: CreateSubscriptionInput): Promis
       interest: summary,
       source: 'catalog_subscription',
       idempotencyKey: input.idempotencyKey,
+      website: input.website,
     },
     currentPage
   );
