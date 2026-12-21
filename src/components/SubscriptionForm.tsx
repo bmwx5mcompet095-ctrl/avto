@@ -1,5 +1,9 @@
-import React, { useState } from 'react';
-import { createSubscription } from '../data/repository';
+import React, { useRef, useState } from 'react';
+import {
+  createLeadIdempotencyKey,
+  createSubscription,
+  LeadSubmitError,
+} from '../data/repository';
 import { SubscriptionChannel } from '../types/car';
 import { formatPhoneInput, isPhoneValid } from '../utils/format';
 import { ConsentCheckbox } from './ConsentCheckbox';
@@ -23,9 +27,13 @@ export const SubscriptionForm: React.FC<SubscriptionFormProps> = ({
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
+  const inFlightRef = useRef(false);
+  const idempotencyKeyRef = useRef('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (inFlightRef.current || sent) return;
+
     const cleaned = contact.trim();
 
     if (channel === 'phone') {
@@ -46,6 +54,13 @@ export const SubscriptionForm: React.FC<SubscriptionFormProps> = ({
       return;
     }
 
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current = createLeadIdempotencyKey();
+    }
+
+    const page = typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '';
+
+    inFlightRef.current = true;
     setError('');
     setSubmitting(true);
     try {
@@ -56,11 +71,19 @@ export const SubscriptionForm: React.FC<SubscriptionFormProps> = ({
         channel,
         filters,
         filterSummary,
+        page,
+        idempotencyKey: idempotencyKeyRef.current,
       });
+      idempotencyKeyRef.current = '';
       setSent(true);
-    } catch {
-      setError('Не удалось оформить подписку. Попробуйте позже.');
+    } catch (err) {
+      setError(
+        err instanceof LeadSubmitError
+          ? err.message
+          : 'Не удалось оформить подписку. Попробуйте позже.'
+      );
     } finally {
+      inFlightRef.current = false;
       setSubmitting(false);
     }
   };
@@ -95,6 +118,7 @@ export const SubscriptionForm: React.FC<SubscriptionFormProps> = ({
             setChannel(id);
             setContact('');
             setError('');
+            idempotencyKeyRef.current = '';
           }}
           options={[
             { value: 'phone', label: 'Телефон' },

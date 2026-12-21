@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-export type LeadKind = 'testdrive' | 'view' | 'credit' | 'tradein' | 'request';
+export type LeadKind = 'testdrive' | 'view' | 'credit' | 'tradein' | 'request' | 'subscription';
 
 export interface LeadApiResponse {
   status: number;
@@ -35,6 +35,7 @@ const LEAD_TYPE_LABELS: Record<LeadKind, string> = {
   credit: 'Заявка на кредит',
   tradein: 'Трейд-ин',
   request: 'Заявка с сайта',
+  subscription: 'Подписка на поступления',
 };
 
 const VALID_LEAD_TYPES = new Set<string>(Object.keys(LEAD_TYPE_LABELS));
@@ -138,14 +139,24 @@ function parseLeadPayload(body: unknown): { lead?: NormalizedLead; error?: strin
     return { error: 'Укажите имя.' };
   }
 
-  const phoneRaw = cleanText(body.phone, 32);
-  const phoneDigits = normalizeAndValidatePhone(phoneRaw);
-  if (!phoneDigits) {
-    return { error: 'Введите корректный номер телефона.' };
-  }
-
   const rawType = typeof body.type === 'string' ? body.type.trim() : 'request';
   const type: LeadKind = VALID_LEAD_TYPES.has(rawType) ? (rawType as LeadKind) : 'request';
+
+  const phoneRaw = cleanText(body.phone, 80);
+  let phoneDigits = '';
+  if (type === 'subscription' && phoneRaw.startsWith('@')) {
+    const handle = phoneRaw.slice(1);
+    if (!/^[a-zA-Z0-9_]{3,64}$/.test(handle)) {
+      return { error: 'Укажите корректный username Telegram (например, @username).' };
+    }
+    phoneDigits = `@${handle.toLowerCase()}`;
+  } else {
+    const validatedPhone = normalizeAndValidatePhone(phoneRaw);
+    if (!validatedPhone) {
+      return { error: 'Введите корректный номер телефона.' };
+    }
+    phoneDigits = validatedPhone;
+  }
 
   const car = cleanText(body.car, 160) || cleanText(body.carName, 160);
   const comment = cleanText(body.comment, 1000) || cleanText(body.interest, 1000);
@@ -184,12 +195,14 @@ function formatTelegramMessage(lead: NormalizedLead): string {
     minute: '2-digit',
   }).format(new Date());
 
+  const contactLabel = lead.phone.startsWith('@') ? 'Telegram' : 'Телефон';
+
   const lines: string[] = [
     '<b>Новая заявка — Prestige Motors</b>',
-    '',
+    '────────────────────',
     `<b>Тип заявки:</b> ${escapeHtml(LEAD_TYPE_LABELS[lead.type])}`,
     `<b>Имя клиента:</b> ${escapeHtml(lead.name)}`,
-    `<b>Телефон:</b> ${escapeHtml(lead.phone)}`,
+    `<b>${contactLabel}:</b> ${escapeHtml(lead.phone)}`,
   ];
 
   if (lead.car) {
@@ -214,7 +227,7 @@ function formatTelegramMessage(lead: NormalizedLead): string {
     lines.push(`<b>Фотографии:</b> ${links}`);
   }
 
-  lines.push('', `<i>Отправлено: ${escapeHtml(moscowTime)} (МСК)</i>`);
+  lines.push('────────────────────', `<i>Отправлено: ${escapeHtml(moscowTime)} (МСК)</i>`);
   return lines.join('\n');
 }
 

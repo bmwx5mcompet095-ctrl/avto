@@ -66,7 +66,21 @@ export function createLeadIdempotencyKey(): string {
 const DEFAULT_API_ERROR =
   'Не удалось отправить заявку. Сервис временно недоступен — попробуйте через минуту.';
 
-async function sendLeadToApi(input: CreateLeadInput, currentPage: string): Promise<void> {
+interface ApiLeadPayload {
+  type: LeadKind | 'subscription';
+  name: string;
+  phone: string;
+  carName?: string;
+  comment?: string;
+  interest?: string;
+  source: string;
+  date?: string;
+  time?: string;
+  photoUrls?: string[];
+  idempotencyKey?: string;
+}
+
+async function sendLeadToApi(input: ApiLeadPayload, currentPage: string): Promise<void> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15_000);
 
@@ -368,11 +382,33 @@ export interface CreateSubscriptionInput {
   channel: SubscriptionChannel;
   filters: Record<string, string>;
   filterSummary: string;
+  page?: string;
+  idempotencyKey?: string;
 }
 
 export async function createSubscription(input: CreateSubscriptionInput): Promise<string> {
+  const currentPage =
+    input.page?.trim() ||
+    (typeof window !== 'undefined'
+      ? `${window.location.pathname}${window.location.search}`
+      : '');
+  const summary = (input.filterSummary.trim() || 'Все новые поступления').slice(0, 400);
+  const channelLabel = input.channel === 'telegram' ? 'Telegram' : 'Телефон';
+
+  await sendLeadToApi(
+    {
+      type: 'subscription',
+      name: 'Подписчик каталога',
+      phone: input.contact.trim(),
+      comment: `Подписка (${channelLabel}): ${summary}`,
+      interest: summary,
+      source: 'catalog_subscription',
+      idempotencyKey: input.idempotencyKey,
+    },
+    currentPage
+  );
+
   const id = makeSafeId('sub');
-  const path = `subscriptions/${id}`;
   const createdAtLabel = new Intl.DateTimeFormat('ru-RU', {
     timeZone: 'Europe/Moscow',
     day: '2-digit',
@@ -395,7 +431,7 @@ export async function createSubscription(input: CreateSubscriptionInput): Promis
     contact: input.contact.trim().slice(0, 80),
     channel: input.channel,
     filters: cleanFilters,
-    filterSummary: (input.filterSummary.trim() || 'Все новые поступления').slice(0, 400),
+    filterSummary: summary,
     status: 'Активна' as SubscriptionStatus,
     createdAt: serverTimestamp(),
     createdAtLabel,
@@ -403,10 +439,11 @@ export async function createSubscription(input: CreateSubscriptionInput): Promis
 
   try {
     await setDoc(doc(db, 'subscriptions', id), payload);
-    return id;
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
+    console.warn('[Firestore] Subscription backup save skipped after API delivery:', error);
   }
+
+  return id;
 }
 
 export async function fetchSubscriptionsAdmin(): Promise<SubscriptionRecord[]> {
