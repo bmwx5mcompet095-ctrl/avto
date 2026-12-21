@@ -9,6 +9,7 @@ import {
   VIEW_MIN,
 } from '../data/config';
 import { BlockedSlot, WorkScheduleDay } from '../types/car';
+import { createLeadIdempotencyKey, LeadSubmitError } from '../data/repository';
 import { trackEvent } from '../utils/analytics';
 import {
   downloadBookingIcs,
@@ -157,6 +158,8 @@ export const ViewingBooking: React.FC = () => {
 
   const trackRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef(false);
+  const inFlightRef = useRef(false);
+  const idempotencyKeyRef = useRef('');
 
   const dateOptions = useMemo(() => buildDateOptions(schedule), [schedule]);
   const durationMin = mode === 'testdrive' ? TESTDRIVE_MIN : VIEW_MIN;
@@ -197,6 +200,7 @@ export const ViewingBooking: React.FC = () => {
     setConfirmed(false);
     setErrorHint('');
     setSliderHint('');
+    idempotencyKeyRef.current = '';
     setMode(bookingPayload.mode || 'testdrive');
     const first = dateOptions[0];
     if (first) {
@@ -372,6 +376,8 @@ export const ViewingBooking: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (inFlightRef.current || confirmed) return;
+
     if (!hasFreeSlotOnDate) {
       setErrorHint('Выберите свободное время или другую дату.');
       return;
@@ -389,28 +395,45 @@ export const ViewingBooking: React.FC = () => {
       return;
     }
 
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current = createLeadIdempotencyKey();
+    }
+
+    const typeLabel = mode === 'testdrive' ? 'Тест-драйв' : 'Просмотр';
+    const summaryComment = `${typeLabel}: ${activeDateOpt?.longLabel || selectedDateStr}, ${timeRange}${bookingPayload.note ? ` · ${bookingPayload.note}` : ''}`;
+    const page = typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '';
+
+    inFlightRef.current = true;
     setErrorHint('');
     setSubmitting(true);
     try {
-      const typeLabel = mode === 'testdrive' ? 'Тест-драйв' : 'Просмотр';
       await submitLead({
         type: mode,
         name: name.trim(),
         phone,
-        interest: `${typeLabel}: ${activeDateOpt?.longLabel || selectedDateStr}, ${timeRange}${bookingPayload.note ? ` · ${bookingPayload.note}` : ''}`,
+        interest: summaryComment,
+        comment: bookingPayload.note?.trim() || summaryComment,
         carId: car?.id,
         carName: car?.title,
         date: activeDateOpt?.dateStr,
         time: timeRange,
+        page,
         source: car ? `car:${car.id}` : 'viewing_booking',
+        idempotencyKey: idempotencyKeyRef.current,
       });
       trackEvent(mode === 'testdrive' ? 'lead_testdrive' : 'lead_view', {
         carId: car?.id,
       });
+      idempotencyKeyRef.current = '';
       setConfirmed(true);
-    } catch {
-      setErrorHint('Не удалось отправить заявку. Попробуйте снова или позвоните нам.');
+    } catch (err) {
+      setErrorHint(
+        err instanceof LeadSubmitError
+          ? err.message
+          : 'Не удалось отправить заявку. Попробуйте снова.'
+      );
     } finally {
+      inFlightRef.current = false;
       setSubmitting(false);
     }
   };

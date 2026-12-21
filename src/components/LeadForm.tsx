@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { createLeadIdempotencyKey, LeadSubmitError } from '../data/repository';
 import { trackEvent } from '../utils/analytics';
 import { formatPhoneInput, isPhoneValid } from '../utils/format';
 import { ConsentCheckbox } from './ConsentCheckbox';
@@ -8,6 +9,7 @@ import { SubmitButton } from './SubmitButton';
 interface LeadFormProps {
   source: string;
   defaultInterest?: string;
+  carName?: string;
   submitLabel?: string;
   idPrefix?: string;
 }
@@ -15,6 +17,7 @@ interface LeadFormProps {
 export const LeadForm: React.FC<LeadFormProps> = ({
   source,
   defaultInterest = 'Консультация по покупке автомобиля',
+  carName,
   submitLabel = 'Отправить заявку',
   idPrefix = 'lead',
 }) => {
@@ -26,9 +29,13 @@ export const LeadForm: React.FC<LeadFormProps> = ({
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
+  const inFlightRef = useRef(false);
+  const idempotencyKeyRef = useRef('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (inFlightRef.current || sent) return;
+
     if (!name.trim()) {
       setError('Укажите имя.');
       return;
@@ -42,6 +49,14 @@ export const LeadForm: React.FC<LeadFormProps> = ({
       return;
     }
 
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current = createLeadIdempotencyKey();
+    }
+
+    const fullComment = [defaultInterest, comment.trim()].filter(Boolean).join(' · ');
+    const page = typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '';
+
+    inFlightRef.current = true;
     setError('');
     setSubmitting(true);
     try {
@@ -49,14 +64,24 @@ export const LeadForm: React.FC<LeadFormProps> = ({
         type: 'request',
         name: name.trim(),
         phone,
-        interest: [defaultInterest, comment.trim()].filter(Boolean).join(' · '),
+        carName,
+        interest: fullComment,
+        comment: comment.trim() || defaultInterest,
+        page,
         source,
+        idempotencyKey: idempotencyKeyRef.current,
       });
       trackEvent('lead_view', { source });
+      idempotencyKeyRef.current = '';
       setSent(true);
-    } catch {
-      setError('Не удалось отправить заявку. Попробуйте снова.');
+    } catch (err) {
+      setError(
+        err instanceof LeadSubmitError
+          ? err.message
+          : 'Не удалось отправить заявку. Попробуйте снова.'
+      );
     } finally {
+      inFlightRef.current = false;
       setSubmitting(false);
     }
   };

@@ -126,7 +126,9 @@ export function formatPhoneInput(value: string): string {
 
 export function isPhoneValid(phone: string): boolean {
   const digits = phone.replace(/\D/g, '');
-  return digits.length === 11 && digits.startsWith('7');
+  if (digits.length !== 11 || !digits.startsWith('7')) return false;
+  const subscriber = digits.slice(1);
+  return !/^(\d)\1{9}$/.test(subscriber);
 }
 
 export function buildCarMessageText(params: {

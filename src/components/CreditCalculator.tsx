@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { DOWN_MIN_PERCENT, FINANCE_CONFIG } from '../data/config';
+import { createLeadIdempotencyKey, LeadSubmitError } from '../data/repository';
 import { trackEvent } from '../utils/analytics';
 import {
   calculateCredit,
@@ -96,9 +97,13 @@ export const CreditCalculator: React.FC<CreditCalculatorProps> = ({
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const inFlightRef = useRef(false);
+  const idempotencyKeyRef = useRef('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (inFlightRef.current || sent) return;
+
     if (!name.trim()) {
       setError('Укажите имя.');
       return;
@@ -111,6 +116,15 @@ export const CreditCalculator: React.FC<CreditCalculatorProps> = ({
       setError('Подтвердите согласие на обработку данных.');
       return;
     }
+
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current = createLeadIdempotencyKey();
+    }
+
+    const creditSummary = `Кредит: цена ${formatPrice(price)}, взнос ${formatPrice(totalDownPayment)}, срок ${termMonths} мес, платёж ≈ ${formatWholeRub(calc.monthly)}/мес (ставка ${formatRatePercent(ratePercent)}%)`;
+    const page = typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '';
+
+    inFlightRef.current = true;
     setError('');
     setSubmitting(true);
     try {
@@ -119,14 +133,23 @@ export const CreditCalculator: React.FC<CreditCalculatorProps> = ({
         name: name.trim(),
         phone,
         carName: initialCarName,
-        interest: `Кредит: цена ${formatPrice(price)}, взнос ${formatPrice(totalDownPayment)}, срок ${termMonths} мес, платёж ≈ ${formatWholeRub(calc.monthly)}/мес (ставка ${formatRatePercent(ratePercent)}%)`,
+        interest: creditSummary,
+        comment: creditSummary,
+        page,
         source: 'credit_calculator',
+        idempotencyKey: idempotencyKeyRef.current,
       });
       trackEvent('lead_credit');
+      idempotencyKeyRef.current = '';
       setSent(true);
-    } catch {
-      setError('Не удалось отправить заявку. Попробуйте позже.');
+    } catch (err) {
+      setError(
+        err instanceof LeadSubmitError
+          ? err.message
+          : 'Не удалось отправить заявку. Попробуйте позже.'
+      );
     } finally {
+      inFlightRef.current = false;
       setSubmitting(false);
     }
   };

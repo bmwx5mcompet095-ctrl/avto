@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Upload, X } from 'lucide-react';
 import { ConsentCheckbox } from '../components/ConsentCheckbox';
@@ -8,7 +8,11 @@ import { SegmentedControl } from '../components/SegmentedControl';
 import { SubmitButton } from '../components/SubmitButton';
 import { useApp } from '../context/AppContext';
 import { FINANCE_FAQ } from '../data/config';
-import { uploadResizedImage } from '../data/repository';
+import {
+  createLeadIdempotencyKey,
+  LeadSubmitError,
+  uploadResizedImage,
+} from '../data/repository';
 import { trackEvent } from '../utils/analytics';
 import { formatPhoneInput, isPhoneValid } from '../utils/format';
 import { usePageSeo } from '../utils/seo';
@@ -36,6 +40,8 @@ export const FinancePage: React.FC = () => {
   const [tiError, setTiError] = useState('');
   const [tiSubmitting, setTiSubmitting] = useState(false);
   const [tiSent, setTiSent] = useState(false);
+  const tiInFlightRef = useRef(false);
+  const tiIdempotencyKeyRef = useRef('');
 
   const handleFilesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = Array.from(e.target.files || []);
@@ -45,6 +51,8 @@ export const FinancePage: React.FC = () => {
 
   const handleTradeInSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (tiInFlightRef.current || tiSent) return;
+
     if (!tiBrand.trim() || !tiModel.trim()) {
       setTiError('Укажите марку и модель автомобиля.');
       return;
@@ -58,6 +66,11 @@ export const FinancePage: React.FC = () => {
       return;
     }
 
+    if (!tiIdempotencyKeyRef.current) {
+      tiIdempotencyKeyRef.current = createLeadIdempotencyKey();
+    }
+
+    tiInFlightRef.current = true;
     setTiError('');
     setTiSubmitting(true);
     try {
@@ -71,19 +84,33 @@ export const FinancePage: React.FC = () => {
         }
       }
 
+      const tradeInCar = `${tiBrand.trim()} ${tiModel.trim()}`.trim();
+      const tradeInSummary = `Трейд-ин: ${tradeInCar}${tiYear ? `, ${tiYear} г.` : ''}${tiMileage ? `, ${tiMileage} км` : ''}`;
+      const page = typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '';
+
       await submitLead({
         type: 'tradein',
         name: tiName.trim() || 'Клиент трейд-ин',
         phone: tiPhone,
-        interest: `Трейд-ин: ${tiBrand.trim()} ${tiModel.trim()}${tiYear ? `, ${tiYear} г.` : ''}${tiMileage ? `, ${tiMileage} км` : ''}`,
+        carName: tradeInCar,
+        interest: tradeInSummary,
+        comment: tradeInSummary,
+        page,
         source: 'finance_tradein',
         photoUrls: uploadedUrls.length > 0 ? uploadedUrls : undefined,
+        idempotencyKey: tiIdempotencyKeyRef.current,
       });
       trackEvent('lead_tradein');
+      tiIdempotencyKeyRef.current = '';
       setTiSent(true);
-    } catch {
-      setTiError('Не удалось отправить заявку. Попробуйте снова.');
+    } catch (err) {
+      setTiError(
+        err instanceof LeadSubmitError
+          ? err.message
+          : 'Не удалось отправить заявку. Попробуйте снова.'
+      );
     } finally {
+      tiInFlightRef.current = false;
       setTiSubmitting(false);
     }
   };

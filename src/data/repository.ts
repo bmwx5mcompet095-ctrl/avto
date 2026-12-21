@@ -35,10 +35,86 @@ export interface CreateLeadInput {
   interest: string;
   carId?: string;
   carName?: string;
+  comment?: string;
+  page?: string;
   date?: string;
   time?: string;
   source: string;
   photoUrls?: string[];
+  idempotencyKey?: string;
+}
+
+export class LeadSubmitError extends Error {
+  code?: string;
+  status?: number;
+
+  constructor(message: string, code?: string, status?: number) {
+    super(message);
+    this.name = 'LeadSubmitError';
+    this.code = code;
+    this.status = status;
+  }
+}
+
+export function createLeadIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `idem-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+const DEFAULT_API_ERROR =
+  'Не удалось отправить заявку. Сервис временно недоступен — попробуйте через минуту.';
+
+async function sendLeadToApi(input: CreateLeadInput, currentPage: string): Promise<void> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15_000);
+
+  try {
+    const response = await fetch('/api/lead', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        name: input.name.trim(),
+        phone: input.phone.trim(),
+        car: (input.carName || '').trim(),
+        type: input.type,
+        comment: (input.comment ?? input.interest ?? '').trim(),
+        page: currentPage,
+        source: input.source.trim(),
+        date: input.date?.trim() || '',
+        time: input.time?.trim() || '',
+        photoUrls: Array.isArray(input.photoUrls) ? input.photoUrls.slice(0, 5) : [],
+        idempotencyKey: input.idempotencyKey || '',
+      }),
+    });
+
+    const data = (await response.json().catch(() => null)) as {
+      ok?: boolean;
+      error?: string;
+      code?: string;
+    } | null;
+
+    if (!response.ok || !data?.ok) {
+      const msg =
+        data && typeof data.error === 'string' && data.error.trim()
+          ? data.error.trim()
+          : DEFAULT_API_ERROR;
+      throw new LeadSubmitError(msg, data?.code, response.status);
+    }
+  } catch (err) {
+    if (err instanceof LeadSubmitError) throw err;
+    const isTimeout = err instanceof Error && err.name === 'AbortError';
+    throw new LeadSubmitError(
+      isTimeout
+        ? 'Превышено время ожидания ответа. Проверьте соединение и попробуйте снова.'
+        : 'Сервис отправки заявок временно недоступен. Проверьте соединение и попробуйте снова.',
+      isTimeout ? 'timeout' : 'network_error'
+    );
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 function makeSafeId(prefix: string): string {
@@ -103,8 +179,15 @@ export async function deleteVehicleAdmin(carId: string): Promise<void> {
 }
 
 export async function createLead(input: CreateLeadInput): Promise<string> {
+  const currentPage =
+    input.page?.trim() ||
+    (typeof window !== 'undefined'
+      ? `${window.location.pathname}${window.location.search}`
+      : '');
+
+  await sendLeadToApi(input, currentPage);
+
   const id = makeSafeId('lead');
-  const path = `leads/${id}`;
   const createdAtLabel = new Intl.DateTimeFormat('ru-RU', {
     timeZone: 'Europe/Moscow',
     day: '2-digit',
@@ -118,7 +201,7 @@ export async function createLead(input: CreateLeadInput): Promise<string> {
     type: input.type,
     name: input.name.trim().slice(0, 80),
     phone: input.phone.trim().slice(0, 32),
-    interest: input.interest.trim().slice(0, 500),
+    interest: (input.interest || input.comment || '').trim().slice(0, 500),
     source: input.source.trim().slice(0, 80),
     status: 'Новая' as LeadStatus,
     createdAt: serverTimestamp(),
@@ -134,10 +217,11 @@ export async function createLead(input: CreateLeadInput): Promise<string> {
 
   try {
     await setDoc(doc(db, 'leads', id), payload);
-    return id;
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
+    console.warn('[Firestore] Lead backup save skipped after API delivery:', error);
   }
+
+  return id;
 }
 
 export async function fetchLeadsAdmin(): Promise<LeadRecord[]> {
